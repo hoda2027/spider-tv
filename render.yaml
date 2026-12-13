@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: spider-tv-updates
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      # باسورد لوحة التحكم - اكتبه بنفسك في Render (مش هيتحفظ في الملف ده)
+      - key: ADMIN_PASSWORD
+        sync: false
+      # مفتاح تشفير الجلسات - Render بيولّده أوتوماتيك
+      - key: SESSION_SECRET
+        generateValue: true
+      # توكن البوت من BotFather
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      # معرف القناة: @username للقناة العامة أو -100... للقناة الخاصة
+      - key: TELEGRAM_CHANNEL_ID
+        sync: false
+      # اختياري: رابط الموقع الثابت اللي هيتبعت في رسالة تليجرام
+      # - key: PUBLIC_URL
+      #   value: https://spider-tv-updates.onrender.com
+      # اختياري: مكان ملف البيانات لو رقّيت الخطة وضفت Disk
+      # - key: DATA_FILE
+      #   value: /var/data/data.json
+    # الديسك الثابت متاح في الخطط المدفوعة فقط.
+    # على الخطة المجانية الملفات بتمسح مع كل إعادة نشر، فشيل علامة التعليق عن الجزء ده بعد الترقية:
+    # disk:
+    #   name: spider-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

@@ -1,0 +1,126 @@
+<%- include('partials/head') %>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">لوحة التحكم</h2>
+    <form method="post" action="/admin/logout">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-ghost btn-sm" type="submit">خروج</button>
+    </form>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="stat-num"><%= subscribers.length %></span><span class="stat-label">مشترك</span></div>
+    <div class="stat"><span class="stat-num"><%= updates.length %></span><span class="stat-label">تحديث منشور</span></div>
+    <div class="stat">
+      <span class="stat-num"><%= telegramReady ? 'جاهز' : 'ناقص' %></span>
+      <span class="stat-label">تليجرام</span>
+    </div>
+  </div>
+
+  <% if (!telegramReady) { %>
+    <div class="alert alert-warning">
+      إعدادات تليجرام مش مكتملة. التحديثات هتتنشر على الموقع بس، ومش هتتبعت للقناة.
+      ضيّف <code>TELEGRAM_BOT_TOKEN</code> و<code>TELEGRAM_CHANNEL_ID</code> في إعدادات Render.
+    </div>
+  <% } %>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="card-title">نشر تحديث جديد</h3>
+      <p class="muted small">أول ما تدوس نشر، التحديث بيظهر على الموقع وبيتبعت لقناة تليجرام في نفس اللحظة.</p>
+      <form method="post" action="/admin/updates">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="field">
+          <span class="label">العنوان</span>
+          <input class="input" type="text" name="title" required maxlength="160" placeholder="مثال: صيانة السيرفرات الليلة">
+        </label>
+        <label class="field">
+          <span class="label">النص</span>
+          <textarea class="input textarea" name="body" required maxlength="4000" rows="6" placeholder="اكتب تفاصيل التحديث هنا..."></textarea>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">نشر وإرسال لتليجرام</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">إضافة مشترك</h3>
+      <p class="muted small">الباسورد بيتخزن مشفّر، ومش هتقدر تشوفه بعد كده. لو نسيت، امسح المشترك وأنشئه من جديد.</p>
+      <form method="post" action="/admin/subscribers">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="field">
+          <span class="label">اسم المستخدم</span>
+          <input class="input" type="text" name="username" required maxlength="32" dir="ltr" placeholder="ahmed_2010">
+        </label>
+        <label class="field">
+          <span class="label">الباسورد</span>
+          <input class="input" type="text" name="password" required minlength="6" dir="ltr" placeholder="6 حروف على الأقل">
+        </label>
+        <label class="field">
+          <span class="label">رابط m3u</span>
+          <input class="input" type="url" name="m3uUrl" required dir="ltr" placeholder="http://example.com/playlist/ahmed.m3u">
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">إنشاء المشترك</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">المشتركون</h3>
+    <% if (!subscribers.length) { %>
+      <p class="muted small">مفيش مشتركين لسه.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>اسم المستخدم</th>
+              <th>رابط m3u</th>
+              <th>تاريخ الإضافة</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% subscribers.forEach(function (sub) { %>
+              <tr>
+                <td class="strong"><%= sub.username %></td>
+                <td class="mono ellipsis" dir="ltr" title="<%= sub.m3uUrl %>"><%= sub.m3uUrl %></td>
+                <td class="muted small"><%= formatDate(sub.createdAt) %></td>
+                <td class="actions-cell">
+                  <form method="post" action="/admin/subscribers/<%= sub.id %>/delete" onsubmit="return confirm('متأكد إنك عايز تمسح المشترك <%= sub.username %>؟');">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <button class="btn btn-danger btn-sm" type="submit">مسح</button>
+                  </form>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">التحديثات المنشورة</h3>
+    <% if (!updates.length) { %>
+      <p class="muted small">مفيش تحديثات لسه.</p>
+    <% } else { %>
+      <ul class="admin-updates">
+        <% updates.forEach(function (update) { %>
+          <li class="admin-update">
+            <div>
+              <div class="strong"><%= update.title %></div>
+              <div class="muted small"><%= formatDate(update.createdAt) %></div>
+            </div>
+            <form method="post" action="/admin/updates/<%= update.id %>/delete" onsubmit="return confirm('مسح التحديث من الموقع؟');">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-danger btn-sm" type="submit">مسح</button>
+            </form>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+  </div>
+</section>
+
+<%- include('partials/foot') %>
