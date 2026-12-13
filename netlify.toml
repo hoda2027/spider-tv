@@ -1,0 +1,23 @@
+# إعدادات النشر على Netlify — مش محتاج تغيّر حاجة هنا.
+
+[build]
+  command = "npm install"
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  # قوالب الصفحات لازم تتحزم مع الفانكشن عشان Express يقدر يرندرها
+  included_files = ["views/**"]
+
+# الملفات الثابتة (CSS والصور) تتقدم من الـ CDN مباشرة
+[[redirects]]
+  from = "/static/*"
+  to = "/:splat"
+  status = 200
+
+# أي طلب تاني بيروح لتطبيق Express
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/server"
+  status = 200

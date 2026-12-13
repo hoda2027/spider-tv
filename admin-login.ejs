@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+
+<section class="section narrow">
+  <div class="card">
+    <h2 class="card-title">دخول الأدمن</h2>
+    <p class="muted small">الصفحة دي للمسؤول بس.</p>
+    <form method="post" action="/admin/login">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field">
+        <span class="label">باسورد الأدمن</span>
+        <input class="input" type="password" name="password" required autocomplete="current-password" dir="ltr" autofocus>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">دخول</button>
+    </form>
+    <p class="hint">الباسورد هو نفسه قيمة ADMIN_PASSWORD في إعدادات السيرفر.</p>
+  </div>
+</section>
+
+<%- include('partials/foot') %>

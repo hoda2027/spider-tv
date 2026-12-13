@@ -2,19 +2,20 @@
   "name": "spider-tv-updates",
   "version": "1.0.0",
   "private": true,
-  "description": "SPIDER TV - public updates page, subscriber area with m3u links, admin panel that posts to Telegram",
-  "main": "server.js",
+  "description": "SPIDER TV - public updates page, subscriber area with m3u links, admin panel that posts to Telegram (Netlify + Deno KV replaced by Netlify Blobs)",
+  "main": "app.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js",
-    "reset": "node scripts/reset.js"
+    "dev": "node --watch server.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.13",
     "cookie-session": "^2.1.0",
     "ejs": "^3.1.10",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "serverless-http": "^4.0.0"
   }
 }
