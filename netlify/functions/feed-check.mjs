@@ -12,7 +12,7 @@ const feed = feedModule && feedModule.runCheck ? feedModule : feedModule.default
 
 // كل نص ساعة. حد التنفيذ للفانكشن المجدولة على Netlify ٣٠ ثانية، عشان كده الميزانية ٢٢ ثانية.
 export const config = {
-  schedule: '*/30 * * * *',
+  schedule: '*/1 * * * *',
 };
 
 export default async function handler() {
