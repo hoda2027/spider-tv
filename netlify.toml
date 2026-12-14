@@ -1,23 +1,21 @@
-# إعدادات النشر على Netlify — مش محتاج تغيّر حاجة هنا.
-
 [build]
   command = "npm install"
   publish = "public"
 
 [functions]
   directory = "netlify/functions"
-  node_bundler = "esbuild" 
+  node_bundler = "esbuild"
   external_node_modules = ["@netlify/blobs"]
-  # قوالب الصفحات لازم تتحزم مع الفانكشن عشان Express يقدر يرندرها
   included_files = ["views/**"]
 
-# الملفات الثابتة (CSS والصور) تتقدم من الـ CDN مباشرة
+[functions."feed-cron"]
+  schedule = "*/10 * * * *"
+
 [[redirects]]
   from = "/static/*"
   to = "/:splat"
   status = 200
 
-# أي طلب تاني بيروح لتطبيق Express
 [[redirects]]
   from = "/*"
   to = "/.netlify/functions/server"
