@@ -14,6 +14,7 @@ const express = require('express');
 const session = require('cookie-session');
 
 const store = require('./lib/store');
+const feed = require('./lib/feed');
 const { verifyPassword, safeEqual } = require('./lib/auth');
 const telegram = require('./lib/telegram');
 
@@ -365,6 +366,29 @@ app.post('/admin/logout', requireAdmin, requireCsrf, (req, res) => {
   res.redirect('/');
 });
 
+async function feedStatus() {
+  // لو التخزين وقع لأي سبب، لوحة التحكم تفضل شغالة بدل ما الصفحة تقع.
+  try {
+    return await feed.getStatus();
+  } catch (err) {
+    console.error('[SPIDER TV] مقدرتش أقرا حالة متابعة السيرفر:', err && err.message);
+    return {
+      xtreamReady: false,
+      xtreamMissing: ['XTREAM_BASE', 'XTREAM_USER', 'XTREAM_PASS'],
+      telegramReady: telegram.isConfigured(),
+      telegramMissing: telegram.missingVars(),
+      initialized: false,
+      initializedAt: null,
+      lastCheckAt: null,
+      lastRun: null,
+      pending: 0,
+      totalPosted: 0,
+      totalRuns: 0,
+      readFailed: true,
+    };
+  }
+}
+
 app.get(
   '/admin',
   requireAdmin,
@@ -374,7 +398,42 @@ app.get(
       subscribers: await store.listSubscribers(),
       updates: await store.listUpdates(),
       telegramReady: telegram.isConfigured(),
+      feed: await feedStatus(),
     });
+  })
+);
+
+// زرار "افحص دلوقتي": بينادي نفس كود الفحص المجدول، بس بميزانية وقت أقصر
+// عشان الصفحة ترد قبل ما الفانكشن تقطع الطلب.
+app.post(
+  '/admin/feed-check',
+  requireAdmin,
+  requireCsrf,
+  wrap(async (req, res) => {
+    let report = null;
+    try {
+      report = await feed.runCheck({ trigger: 'manual', maxPosts: 2, budgetMs: 9000 });
+    } catch (err) {
+      console.error('[SPIDER TV] الفحص اليدوي وقع:', err && err.stack ? err.stack : err);
+      flash(req, 'error', 'الفحص ماقدرش يكمل. جرّب تاني بعد شوية، وهتلاقي التفاصيل في سجل الفانكشن.');
+      return res.redirect('/admin');
+    }
+
+    if (report.firstRun) {
+      flash(
+        req,
+        'success',
+        'أول فحص خلص ✅ سجّلنا وقت البداية. من دلوقتي أي حاجة جديدة تنزل على السيرفر هتتنشر على القناة أوتوماتيك.'
+      );
+    } else if (report.postedCount > 0) {
+      flash(req, 'success', `الفحص خلص ✅ اتنشر ${report.postedCount} بوست على القناة.`);
+    } else if (report.errors.length) {
+      flash(req, 'warning', `الفحص خلص بس فيه مشكلة: ${report.errors[0]}`);
+    } else {
+      flash(req, 'success', 'الفحص خلص ✅ مفيش حاجة جديدة تنشر.');
+    }
+
+    res.redirect('/admin');
   })
 );
 

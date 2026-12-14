@@ -25,6 +25,83 @@
     </div>
   <% } %>
 
+  <div class="card">
+    <div class="section-head">
+      <h3 class="card-title">متابعة سيرفر سبايدر</h3>
+      <form method="post" action="/admin/feed-check">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-primary btn-sm" type="submit">افحص دلوقتي</button>
+      </form>
+    </div>
+    <p class="muted small">
+      اللوحة بتفحص سيرفر سبايدر كل نص ساعة. أي مسلسل أو فيلم أو حلقة جديدة تنزل عليه، بتتنشر أوتوماتيك على قناة تليجرام:
+      الاسم، الحلقة، القسم، القصة، وصورة العمل.
+    </p>
+
+    <% if (!feed.xtreamReady) { %>
+      <div class="alert alert-warning">
+        إعدادات سيرفر سبايدر ناقصة:
+        <% feed.xtreamMissing.forEach(function (name) { %><code><%= name %></code> <% }); %>
+        — ضيّفهم في متغيرات البيئة على Netlify. الفحص مش هيشتغل غير لما يكونوا موجودين.
+      </div>
+    <% } %>
+
+    <div class="table-wrap">
+      <table class="table">
+        <tbody>
+          <tr>
+            <th>آخر فحص</th>
+            <td><%= feed.lastCheckAt ? formatDate(feed.lastCheckAt) : 'لسه محصلش فحص' %></td>
+          </tr>
+          <tr>
+            <th>الحالة</th>
+            <td>
+              <% if (!feed.initialized) { %>
+                <span class="muted">مستني أول فحص — أول فحص بيسجّل الوقت بس، ومبينشرش أي حاجة قديمة.</span>
+              <% } else if (feed.lastRun && feed.lastRun.errors && feed.lastRun.errors.length) { %>
+                شغال، بس آخر فحص كان فيه مشكلة
+              <% } else { %>
+                شغال ✅
+              <% } %>
+            </td>
+          </tr>
+          <tr>
+            <th>اتنشر في آخر فحص</th>
+            <td><%= feed.lastRun ? (feed.lastRun.postedCount || 0) : 0 %> بوست</td>
+          </tr>
+          <tr>
+            <th>مستني الدور</th>
+            <td><%= feed.pending %> عنصر</td>
+          </tr>
+          <tr>
+            <th>إجمالي اللي اتنشر</th>
+            <td><%= feed.totalPosted %> بوست</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <% if (feed.lastRun && feed.lastRun.posted && feed.lastRun.posted.length) { %>
+      <ul class="admin-updates">
+        <% feed.lastRun.posted.forEach(function (entry) { %>
+          <li class="admin-update">
+            <div>
+              <div class="strong"><%= entry.label %><% if (entry.episode) { %> — الحلقة <%= entry.episode %><% } %></div>
+              <div class="muted small">
+                <%= entry.ok ? 'اتنشر على القناة' : 'فشل النشر' %> · <%= formatDate(entry.at) %>
+                <% if (entry.error) { %> · <%= entry.error %><% } %>
+              </div>
+            </div>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+
+    <% if (feed.lastRun && feed.lastRun.errors && feed.lastRun.errors.length) { %>
+      <p class="hint">آخر مشكلة: <%= feed.lastRun.errors[0] %></p>
+    <% } %>
+  </div>
+
   <div class="grid-2">
     <div class="card">
       <h3 class="card-title">نشر تحديث جديد</h3>
