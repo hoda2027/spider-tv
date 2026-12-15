@@ -1,36 +1,13 @@
 <%- include('partials/head') %>
 
-<section class="hero">
+<section class="hero" style="grid-template-columns: 1fr">
   <div class="hero-copy">
     <img src="/static/logo-mark.png" alt="SPIDER TV" class="hero-mark">
     <p class="eyebrow">قنواتك وبرامجك المفضّلة، على كل شاشة</p>
     <h1 class="hero-title">SPIDER TV</h1>
     <p class="hero-text">
       هنا بتلاقي آخر التحديثات والأخبار والصيانة أول بأول.
-      ولو عندك اشتراك، سجّل دخولك تحت وهتلاقي رابط التشغيل الخاص بك.
     </p>
-  </div>
-
-  <div class="card login-card">
-    <h2 class="card-title">دخول المشتركين</h2>
-    <% if (user) { %>
-      <p class="muted">أنت داخل بالفعل باسم <strong><%= user.username %></strong>.</p>
-      <a class="btn btn-primary btn-block" href="/me">افتح صفحتي</a>
-    <% } else { %>
-      <form method="post" action="/login" autocomplete="on">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label class="field">
-          <span class="label">اسم المستخدم</span>
-          <input class="input" type="text" name="username" required maxlength="32" autocomplete="username" dir="ltr">
-        </label>
-        <label class="field">
-          <span class="label">الباسورد</span>
-          <input class="input" type="password" name="password" required autocomplete="current-password" dir="ltr">
-        </label>
-        <button class="btn btn-primary btn-block" type="submit">دخول</button>
-      </form>
-      <p class="hint">مش عارف بياناتك؟ كلّم الدعم.</p>
-    <% } %>
   </div>
 </section>
 
