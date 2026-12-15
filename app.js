@@ -3,8 +3,8 @@
 /**
  * تطبيق SPIDER TV (Express).
  * الملف ده فيه كل المسارات والصفحات، وبيتصدّر كـ app عشان:
- *   - server.js يشغّله محليًا (node server.js)
- *   - netlify/functions/server.js يلفّه كـ Netlify Function
+ *   - server.js يشغّله على Railway (أو محليًا بـ node server.js)
+ *   - سكربتات الاختبار تقدر تلفّه من غير ما تفتح منفذ
  */
 
 const path = require('path');
@@ -15,24 +15,27 @@ const session = require('cookie-session');
 
 const store = require('./lib/store');
 const feed = require('./lib/feed');
+const settingsLib = require('./lib/settings');
+const xtream = require('./lib/xtream');
 const { verifyPassword, safeEqual } = require('./lib/auth');
 const telegram = require('./lib/telegram');
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const SESSION_SECRET = process.env.SESSION_SECRET || '';
+// لو SESSION_SECRET مش مضبوط، بنعمل واحد مؤقت كل تشغيل (الجلسات هتتقفل مع كل إعادة تشغيل).
+const SESSION_SECRET = String(process.env.SESSION_SECRET || '').trim() || crypto.randomBytes(32).toString('hex');
 const PUBLIC_URL = String(process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
-const ON_NETLIFY = Boolean(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT);
 
 /* ----------------------------- فحص الإعدادات ----------------------------- */
 
 const configErrors = [];
 if (!ADMIN_PASSWORD) configErrors.push('ADMIN_PASSWORD');
-if (!SESSION_SECRET) configErrors.push('SESSION_SECRET');
 
-if (configErrors.length && !ON_NETLIFY) {
-  console.error(`\n[SPIDER TV] مشكلة في الإعدادات: ${configErrors.join(' و ')} مش مضبوطين.`);
-  console.error('[SPIDER TV] ضيّفهم كمتغيرات بيئة الأول.\n');
-  process.exit(1);
+if (configErrors.length) {
+  console.error(`\n[SPIDER TV] مشكلة في الإعدادات: ${configErrors.join(' و ')} مش مضبوط.`);
+  console.error('[SPIDER TV] ضيّفه من Variables في مشروع Railway، وبعدين اعمل Redeploy.\n');
+}
+if (!String(process.env.SESSION_SECRET || '').trim()) {
+  console.warn('[SPIDER TV] تنبيه: SESSION_SECRET مش مضبوط — عملت واحد مؤقت، والجلسات هتتقفل مع كل إعادة تشغيل.');
 }
 if (ADMIN_PASSWORD && ADMIN_PASSWORD.length < 8) {
   console.warn('[SPIDER TV] تنبيه: ADMIN_PASSWORD قصير، الأفضل 12 حرف أو أكثر.');
@@ -48,7 +51,7 @@ if (!telegram.isConfigured()) {
 
 /* --------------------------------- مسارات الملفات --------------------------------- */
 
-// على Netlify الملفات بتتحزم جوه الفانكشن بمكان مختلف، فبندوّر على المجلد في أكتر من مكان.
+// بندوّر على مجلد views و public في أكتر من مكان، عشان الملفات تلاقي نفسها في التشغيل المحلي والاختبارات.
 function pickDir(candidates) {
   for (const candidate of candidates) {
     try {
@@ -161,15 +164,16 @@ const app = express();
 
 app.set('trust proxy', 1);
 // بنسجّل محرك EJS بنفسه بدل ما نسيب Express يعمل require بالاسم،
-// عشان الحزم (زي esbuild على Netlify) تقدر تجمع الملفات صح.
+// عشان أي أداة بتجمع الملفات تقدر تلاقي المحرك بالاسم.
 app.engine('ejs', require('ejs').__express);
 app.set('view engine', 'ejs');
 app.set('views', VIEWS_DIR);
 app.disable('x-powered-by');
 
-// لو المتغيرات ناقصة على Netlify، بنورّي صفحة واضحة بدل ما الفانكشن تفشل بصمت.
+// لو المتغيرات ناقصة، بنورّي صفحة واضحة بدل ما الموقع يفشل بصمت.
+// /healthz بيفضل شغال عشان Railway يعرف إن الخدمة عايشة.
 app.use((req, res, next) => {
-  if (!configErrors.length) return next();
+  if (!configErrors.length || req.path === '/healthz') return next();
   res.status(500).type('html').send(configErrorPage(configErrors));
 });
 
@@ -299,7 +303,7 @@ app.get(
     // لو الرابط مش راجع ملف نصي (أو حصلت مشكلة)، بنحوّله للرابط الأصلي مباشرة.
     try {
       const controller = new AbortController();
-      // أقل من مهلة الفانكشن على Netlify (10 ثواني) عشان نقدر نحوّل للرابط الأصلي بدل ما الطلب يفشل.
+      // مهلة قصيرة، عشان لو الرابط مش راضي يشتغل نحوّل المشترك على الرابط الأصلي على طول.
       const timer = setTimeout(() => controller.abort(), 8000);
       let upstream;
       try {
@@ -373,8 +377,10 @@ async function feedStatus() {
   } catch (err) {
     console.error('[SPIDER TV] مقدرتش أقرا حالة متابعة السيرفر:', err && err.message);
     return {
-      xtreamReady: false,
-      xtreamMissing: ['XTREAM_BASE', 'XTREAM_USER', 'XTREAM_PASS'],
+      sourceReady: false,
+      sourceError: 'مقدرتش أقرا الإعدادات من التخزين. جرّب تحدّث الصفحة.',
+      sourceFromEnv: false,
+      sourceHost: '',
       telegramReady: telegram.isConfigured(),
       telegramMissing: telegram.missingVars(),
       initialized: false,
@@ -384,6 +390,11 @@ async function feedStatus() {
       pending: 0,
       totalPosted: 0,
       totalRuns: 0,
+      paused: false,
+      intervalMinutes: settingsLib.DEFAULTS.intervalMinutes,
+      postsPerRun: settingsLib.DEFAULTS.postsPerRun,
+      m3uUrl: '',
+      nextDueAt: null,
       readFailed: true,
     };
   }
@@ -403,8 +414,8 @@ app.get(
   })
 );
 
-// زرار "افحص دلوقتي": بينادي نفس كود الفحص المجدول، بس بميزانية وقت أقصر
-// عشان الصفحة ترد قبل ما الفانكشن تقطع الطلب.
+// زرار "افحص دلوقتي": بينادي نفس كود الفحص الداخلي، بميزانية أقصر
+// عشان الصفحة ترد في وقت معقول.
 app.post(
   '/admin/feed-check',
   requireAdmin,
@@ -412,10 +423,10 @@ app.post(
   wrap(async (req, res) => {
     let report = null;
     try {
-      report = await feed.runCheck({ trigger: 'manual', maxPosts: 2, budgetMs: 9000 });
+      report = await feed.runCheck({ trigger: 'manual', budgetMs: 45000 });
     } catch (err) {
       console.error('[SPIDER TV] الفحص اليدوي وقع:', err && err.stack ? err.stack : err);
-      flash(req, 'error', 'الفحص ماقدرش يكمل. جرّب تاني بعد شوية، وهتلاقي التفاصيل في سجل الفانكشن.');
+      flash(req, 'error', 'الفحص ماقدرش يكمل. جرّب تاني بعد شوية، وهتلاقي التفاصيل في سجل السيرفر.');
       return res.redirect('/admin');
     }
 
@@ -433,6 +444,77 @@ app.post(
       flash(req, 'success', 'الفحص خلص ✅ مفيش حاجة جديدة تنشر.');
     }
 
+    res.redirect('/admin');
+  })
+);
+
+/* ------------------------- إعدادات الفحص من اللوحة ------------------------- */
+
+app.post(
+  '/admin/settings',
+  requireAdmin,
+  requireCsrf,
+  wrap(async (req, res) => {
+    const m3uUrl = cleanText(req.body.m3uUrl, 2000);
+    const intervalMinutes = Number(req.body.intervalMinutes);
+    const postsPerRun = Number(req.body.postsPerRun);
+
+    if (m3uUrl && !isHttpUrl(m3uUrl)) {
+      flash(req, 'error', 'رابط m3u لازم يبدأ بـ http:// أو https://');
+      return res.redirect('/admin');
+    }
+    if (!settingsLib.INTERVAL_CHOICES.includes(intervalMinutes)) {
+      flash(req, 'error', 'اختار مدة الفحص من القايمة (5 / 10 / 15 / 20 / 25 / 30 دقيقة).');
+      return res.redirect('/admin');
+    }
+    if (!settingsLib.POSTS_CHOICES.includes(postsPerRun)) {
+      flash(req, 'error', 'اختار عدد البوستات من القايمة.');
+      return res.redirect('/admin');
+    }
+
+    // بنختبر الرابط قبل ما نحفظه، عشان ما نحفظش رابط مش شغال.
+    let note = '';
+    if (m3uUrl) {
+      const parsed = xtream.parseM3uSource(m3uUrl);
+      if (!parsed.ok) {
+        flash(req, 'error', parsed.error);
+        return res.redirect('/admin');
+      }
+      const test = await xtream.testConnection(parsed.source, 6000);
+      if (!test.ok) {
+        flash(req, 'error', `الرابط مش راضي يشتغل: ${test.error}. اتأكد إنه مفتوح على جهازك الأول، وبعدين جرّب تاني.`);
+        return res.redirect('/admin');
+      }
+      note = `والرابط شغال ✅${test.status ? ` (${test.status})` : ''}`;
+    } else {
+      note = 'مفيش رابط محفوظ — الفحص هيفضل واقف لحد ما تحط الرابط.';
+    }
+
+    await settingsLib.saveSettings({ m3uUrl, intervalMinutes, postsPerRun });
+    flash(
+      req,
+      'success',
+      `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${note}`
+    );
+    res.redirect('/admin');
+  })
+);
+
+app.post(
+  '/admin/pause',
+  requireAdmin,
+  requireCsrf,
+  wrap(async (req, res) => {
+    const current = await settingsLib.getSettings();
+    const paused = !current.paused;
+    await settingsLib.saveSettings({ paused });
+    flash(
+      req,
+      'success',
+      paused
+        ? 'الفحص وقف ⏸ مفيش أي بوست هينزل لحد ما تدوس «رجّع الفحص».'
+        : 'الفحص رجع شغال ▶️ هيفحص في ميعاده.'
+    );
     res.redirect('/admin');
   })
 );
@@ -563,7 +645,7 @@ function configErrorPage(missing) {
     <h2 class="card-title">إعدادات ناقصة</h2>
     <p class="muted">الموقع شغال، بس ناقصه المتغيرات دي:</p>
     <ul>${items}</ul>
-    <p class="hint">ضيّفها من Site configuration → Environment variables في Netlify، وبعدين اعمل Deploy جديد.</p>
+    <p class="hint">ضيّفها من Settings → Variables في مشروع Railway، وبعدين اعمل Redeploy.</p>
   </div>
 </main>
 </body>
