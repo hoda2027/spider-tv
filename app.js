@@ -76,8 +76,6 @@ const PUBLIC_DIR = pickDir([
 
 /* --------------------------------- أدوات --------------------------------- */
 
-const USERNAME_RE = /^[A-Za-z0-9._-]{3,32}$/;
-
 function cleanText(value, max) {
   return String(value == null ? '' : value)
     .replace(/\r\n/g, '\n')
@@ -191,15 +189,8 @@ app.use(
 
 app.use(
   wrap(async (req, res, next) => {
+    // مفيش منطقة مشتركين خلاص؛ بنسيب القيمة null عشان الـ partials اللي بتفحص عليها.
     res.locals.user = null;
-    if (req.session.subId) {
-      const subscriber = await store.getSubscriberById(req.session.subId);
-      if (subscriber) {
-        res.locals.user = subscriber;
-      } else {
-        delete req.session.subId;
-      }
-    }
 
     res.locals.isAdmin = Boolean(req.session.isAdmin);
     res.locals.siteName = 'SPIDER TV';
@@ -229,14 +220,6 @@ function requireCsrf(req, res, next) {
   next();
 }
 
-function requireSubscriber(req, res, next) {
-  if (!res.locals.user) {
-    flash(req, 'warning', 'لازم تسجل دخول الأول عشان تشوف صفحتك.');
-    return res.redirect('/');
-  }
-  next();
-}
-
 function requireAdmin(req, res, next) {
   if (!res.locals.isAdmin) return res.redirect('/admin/login');
   next();
@@ -251,91 +234,6 @@ app.get(
       title: 'آخر التحديثات',
       updates: await store.listUpdates(),
     });
-  })
-);
-
-/* ------------------------------- المشتركين ------------------------------- */
-
-app.post(
-  '/login',
-  requireCsrf,
-  wrap(async (req, res) => {
-    if (isLocked(req)) {
-      flash(req, 'error', 'محاولات دخول كتير. استنى ربع ساعة وحاول تاني.');
-      return res.redirect('/');
-    }
-
-    const username = cleanText(req.body.username, 64);
-    const password = String(req.body.password || '');
-    const subscriber = await store.getSubscriberByUsername(username);
-
-    if (!subscriber || !verifyPassword(password, subscriber.passwordHash)) {
-      noteFailure(req);
-      flash(req, 'error', 'اسم المستخدم أو الباسورد غلط.');
-      return res.redirect('/');
-    }
-
-    clearFailures(req);
-    req.session.subId = subscriber.id;
-    res.redirect('/me');
-  })
-);
-
-app.post('/logout', requireCsrf, (req, res) => {
-  delete req.session.subId;
-  flash(req, 'success', 'تم تسجيل الخروج.');
-  res.redirect('/');
-});
-
-app.get('/me', requireSubscriber, (req, res) => {
-  res.render('me', { title: 'صفحتي' });
-});
-
-app.get(
-  '/me/download',
-  requireSubscriber,
-  wrap(async (req, res) => {
-    const subscriber = res.locals.user;
-    const safeName = subscriber.username.replace(/[^A-Za-z0-9._-]/g, '_');
-    const fileName = `spider-tv-${safeName}.m3u`;
-
-    // بنحاول نجيب ملف التشغيل نفسه وننزّله للمشترك.
-    // لو الرابط مش راجع ملف نصي (أو حصلت مشكلة)، بنحوّله للرابط الأصلي مباشرة.
-    try {
-      const controller = new AbortController();
-      // مهلة قصيرة، عشان لو الرابط مش راضي يشتغل نحوّل المشترك على الرابط الأصلي على طول.
-      const timer = setTimeout(() => controller.abort(), 8000);
-      let upstream;
-      try {
-        upstream = await fetch(subscriber.m3uUrl, {
-          redirect: 'follow',
-          signal: controller.signal,
-          headers: { 'user-agent': 'SPIDER-TV/1.0' },
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-
-      const contentType = String(upstream.headers.get('content-type') || '').toLowerCase();
-      const declaredSize = Number(upstream.headers.get('content-length') || 0);
-      const tooBig = declaredSize > 5 * 1024 * 1024;
-      const looksText = !contentType || /text|mpegurl|octet-stream|json|plain/.test(contentType);
-
-      if (!upstream.ok || tooBig || !looksText) {
-        return res.redirect(302, subscriber.m3uUrl);
-      }
-
-      const text = await upstream.text();
-      if (!/^\s*#EXTM3U/i.test(text)) {
-        return res.redirect(302, subscriber.m3uUrl);
-      }
-
-      res.setHeader('content-type', 'audio/x-mpegurl; charset=utf-8');
-      res.setHeader('content-disposition', `attachment; filename="${fileName}"`);
-      return res.send(text);
-    } catch (err) {
-      return res.redirect(302, subscriber.m3uUrl);
-    }
   })
 );
 
@@ -383,6 +281,8 @@ async function feedStatus() {
       sourceHost: '',
       telegramReady: telegram.isConfigured(),
       telegramMissing: telegram.missingVars(),
+      telegramChannel: settingsLib.resolveChannel(null),
+      tmdbReady: false,
       initialized: false,
       initializedAt: null,
       lastCheckAt: null,
@@ -406,7 +306,6 @@ app.get(
   wrap(async (req, res) => {
     res.render('admin', {
       title: 'لوحة التحكم',
-      subscribers: await store.listSubscribers(),
       updates: await store.listUpdates(),
       telegramReady: telegram.isConfigured(),
       feed: await feedStatus(),
@@ -458,6 +357,7 @@ app.post(
     const m3uUrl = cleanText(req.body.m3uUrl, 2000);
     const intervalMinutes = Number(req.body.intervalMinutes);
     const postsPerRun = Number(req.body.postsPerRun);
+    const telegramChannel = settingsLib.normalizeChannel(req.body.telegramChannel);
 
     if (m3uUrl && !isHttpUrl(m3uUrl)) {
       flash(req, 'error', 'رابط m3u لازم يبدأ بـ http:// أو https://');
@@ -469,6 +369,10 @@ app.post(
     }
     if (!settingsLib.POSTS_CHOICES.includes(postsPerRun)) {
       flash(req, 'error', 'اختار عدد البوستات من القايمة.');
+      return res.redirect('/admin');
+    }
+    if (telegramChannel && !/^(@[A-Za-z][A-Za-z0-9_]{3,}|-?\d{6,})$/.test(telegramChannel)) {
+      flash(req, 'error', 'اسم القناة مش سليم. اكتب @اسم_القناة أو رقم الآي دي بتاعها.');
       return res.redirect('/admin');
     }
 
@@ -490,11 +394,12 @@ app.post(
       note = 'مفيش رابط محفوظ — الفحص هيفضل واقف لحد ما تحط الرابط.';
     }
 
-    await settingsLib.saveSettings({ m3uUrl, intervalMinutes, postsPerRun });
+    await settingsLib.saveSettings({ m3uUrl, intervalMinutes, postsPerRun, telegramChannel });
+    const channelNote = `القناة: ${settingsLib.resolveChannel({ telegramChannel })}`;
     flash(
       req,
       'success',
-      `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${note}`
+      `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${channelNote}. ${note}`
     );
     res.redirect('/admin');
   })
@@ -520,50 +425,6 @@ app.post(
 );
 
 app.post(
-  '/admin/subscribers',
-  requireAdmin,
-  requireCsrf,
-  wrap(async (req, res) => {
-    const username = cleanText(req.body.username, 32);
-    const password = String(req.body.password || '');
-    const m3uUrl = cleanText(req.body.m3uUrl, 2000);
-
-    if (!USERNAME_RE.test(username)) {
-      flash(req, 'error', 'اسم المستخدم لازم يكون من 3 لـ 32 حرف، حروف إنجليزي أو أرقام أو . _ -');
-      return res.redirect('/admin');
-    }
-    if (password.length < 6) {
-      flash(req, 'error', 'الباسورد لازم 6 حروف أو أكثر.');
-      return res.redirect('/admin');
-    }
-    if (!isHttpUrl(m3uUrl)) {
-      flash(req, 'error', 'رابط الـ m3u لازم يبدأ بـ http:// أو https://');
-      return res.redirect('/admin');
-    }
-    if (await store.usernameExists(username)) {
-      flash(req, 'error', `في مشترك بالفعل باسم "${username}".`);
-      return res.redirect('/admin');
-    }
-
-    await store.createSubscriber({ username, password, m3uUrl });
-    flash(req, 'success', `تم إنشاء المشترك "${username}".`);
-    res.redirect('/admin');
-  })
-);
-
-app.post(
-  '/admin/subscribers/:id/delete',
-  requireAdmin,
-  requireCsrf,
-  wrap(async (req, res) => {
-    const deleted = await store.deleteSubscriber(req.params.id);
-    if (deleted) flash(req, 'success', 'تم مسح المشترك.');
-    else flash(req, 'error', 'المشترك مش موجود.');
-    res.redirect('/admin');
-  })
-);
-
-app.post(
   '/admin/updates',
   requireAdmin,
   requireCsrf,
@@ -577,7 +438,8 @@ app.post(
     }
 
     const update = await store.createUpdate({ title, body });
-    const result = await telegram.publishUpdate(update, siteUrl(req));
+    const channel = settingsLib.resolveChannel(await settingsLib.getSettings());
+    const result = await telegram.publishUpdate(update, siteUrl(req), channel);
 
     if (result.ok) {
       flash(req, 'success', 'تم نشر التحديث على الموقع وتم إرساله لقناة تليجرام ✅');
