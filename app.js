@@ -283,6 +283,8 @@ async function feedStatus() {
       telegramMissing: telegram.missingVars(),
       telegramChannel: settingsLib.resolveChannel(null),
       tmdbReady: false,
+      cardReady: false,
+      cardEnabled: true,
       initialized: false,
       initializedAt: null,
       lastCheckAt: null,
@@ -358,6 +360,8 @@ app.post(
     const intervalMinutes = Number(req.body.intervalMinutes);
     const postsPerRun = Number(req.body.postsPerRun);
     const telegramChannel = settingsLib.normalizeChannel(req.body.telegramChannel);
+    // خانة الاختيار بتبعت «on» لما تكون متعلمة، ومبتتبعتش خالص لما تتشال.
+    const cardEnabled = settingsLib.normalizeFlag(req.body.cardEnabled, false);
 
     if (m3uUrl && !isHttpUrl(m3uUrl)) {
       flash(req, 'error', 'رابط m3u لازم يبدأ بـ http:// أو https://');
@@ -394,12 +398,13 @@ app.post(
       note = 'مفيش رابط محفوظ — الفحص هيفضل واقف لحد ما تحط الرابط.';
     }
 
-    await settingsLib.saveSettings({ m3uUrl, intervalMinutes, postsPerRun, telegramChannel });
+    await settingsLib.saveSettings({ m3uUrl, intervalMinutes, postsPerRun, telegramChannel, cardEnabled });
     const channelNote = `القناة: ${settingsLib.resolveChannel({ telegramChannel })}`;
+    const cardNote = cardEnabled ? 'وكارت الإعلان شغال.' : 'وكارت الإعلان مقفول — البوستات هتنزل بالبوستر الأصلي.';
     flash(
       req,
       'success',
-      `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${channelNote}. ${note}`
+      `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${channelNote}. ${cardNote} ${note}`
     );
     res.redirect('/admin');
   })
