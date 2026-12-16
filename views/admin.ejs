@@ -105,6 +105,14 @@
         </label>
       </div>
 
+      <label class="switch">
+        <input type="checkbox" name="cardEnabled" value="on" <%= feed.cardEnabled ? 'checked' : '' %>>
+        <span class="switch-text">
+          <span class="switch-title">كارت إعلان جاهز مع كل بوست</span>
+          <span class="help">البوست بينزل بصورة واحدة جاهزة فيها البوستر واسم العمل والسنة والقصة وشعار القناة، بدل البوستر لوحده. لو قفلت الخانة، البوست هينزل بالبوستر الأصلي زي الأول. ولو حصلت أي مشكلة في توليد الكارت، البوست بينزل عادي ومش بيقف.</span>
+        </span>
+      </label>
+
       <button class="btn btn-primary" type="submit">حفظ الإعدادات</button>
     </form>
   </div>
