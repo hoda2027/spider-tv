@@ -105,6 +105,12 @@
         </label>
       </div>
 
+      <% if (feed.cardEnabled && !feed.cardReady) { %>
+        <p class="help" style="color:#ffb4b4;margin:0 0 10px">
+          ⚠️ الكارت متعلم عليه لكن مش متاح على السيرفر دلوقتي (مكتبة الرسم أو خطوط العربية ناقصة) — البوستات بتنزل بالبوستر العادي لحد ما يتظبط.
+        </p>
+      <% } %>
+
       <label class="switch">
         <input type="checkbox" name="cardEnabled" value="on" <%= feed.cardEnabled ? 'checked' : '' %>>
         <span class="switch-text">
@@ -113,8 +119,107 @@
         </span>
       </label>
 
+      <h4 class="panel-sub" style="margin:18px 0 10px">كروت المباريات</h4>
+
+      <% if (fixtures.enabled && !fixtures.rendererReady) { %>
+        <p class="help" style="color:#ffb4b4;margin:0 0 10px">
+          ⚠️ كروت المباريات متعلمة لكن رسمة الكارت لسه مش متاحة على السيرفر — مش هيطلع أي كارت لحد ما تتحط.
+        </p>
+      <% } %>
+
+      <label class="switch">
+        <input type="checkbox" name="fixturesEnabled" value="on" <%= fixtures.enabled ? 'checked' : '' %>>
+        <span class="switch-text">
+          <span class="switch-title">كروت المباريات (كارت اليوم + كارت «تشاهدون بعد قليل»)</span>
+          <span class="help">كارت واحد في اليوم فيه ماتشات اليوم، وكارت صغير قبل كل ماتش مهم بنص ساعة. لو قفلتها، مفيش أي كارت مباريات بينزل.</span>
+        </span>
+      </label>
+
+      <div class="form-grid">
+        <label class="field">
+          <span class="label">ميعاد كارت اليوم</span>
+          <input class="input" type="time" name="fixturesPostTime" dir="ltr" value="<%= fixtures.postTime %>">
+          <span class="help">بتوقيت القاهرة. الافتراضي 00:00.</span>
+        </label>
+
+        <label class="field">
+          <span class="label">كارت «بعد قليل» قبل الماتش بكام دقيقة</span>
+          <input class="input" type="number" name="fixturesLeadMinutes" min="5" max="180" dir="ltr" value="<%= fixtures.leadMinutes %>">
+          <span class="help">الافتراضي ٣٠ دقيقة.</span>
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="label">بطولات مستبعدة من كارت اليوم</span>
+        <textarea class="input textarea" name="fixturesExcludedCompetitions" rows="2" placeholder="مثال: دوري المؤتمر الأوروبي"><%= fixtures.excludedCompetitions.join('، ') %></textarea>
+        <span class="help">كل بطولة في سطر أو بينهم فاصلة. سيبها فاضية لو عايز كل البطولات.</span>
+      </label>
+
+      <div class="form-grid">
+        <label class="field">
+          <span class="label">أندية مصر المهمة (أفريقيا)</span>
+          <textarea class="input textarea" name="rulesEgyptClubs" rows="3"><%= fixtures.rulesEgyptClubs.join('، ') %></textarea>
+        </label>
+        <label class="field">
+          <span class="label">أندية أوروبا الكبيرة</span>
+          <textarea class="input textarea" name="rulesBigClubs" rows="3"><%= fixtures.rulesBigClubs.join('، ') %></textarea>
+        </label>
+        <label class="field">
+          <span class="label">بطولات أوروبا الكبيرة</span>
+          <textarea class="input textarea" name="rulesBigCompetitions" rows="2"><%= fixtures.rulesBigCompetitions.join('، ') %></textarea>
+        </label>
+        <label class="field">
+          <span class="label">أندية محمد صلاح</span>
+          <textarea class="input textarea" name="rulesSalahTeams" rows="2"><%= fixtures.rulesSalahTeams.join('، ') %></textarea>
+        </label>
+      </div>
+      <span class="help">دي قواعد «الماتش المهم» اللي بيطلع له كارت «تشاهدون بعد قليل». منتخب مصر وبطولات أفريقيا ثابتين في الكود.</span>
+
       <button class="btn btn-primary" type="submit">حفظ الإعدادات</button>
     </form>
+  </div>
+
+  <!-- ========================= كروت المباريات ========================= -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">كروت المباريات</h3>
+        <p class="panel-sub">كارت اليوم وكارت «تشاهدون بعد قليل» — حالتهم دلوقتي.</p>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <div class="status-row">
+        <span class="status-key">الحالة</span>
+        <span class="status-val"><%= fixtures.enabled ? 'شغالة' : 'مقفولة' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">رسمة الكارت</span>
+        <span class="status-val"><%= fixtures.rendererReady ? 'جاهزة ✅' : 'لسه مش متاحة' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">كارت النهارده</span>
+        <span class="status-val"><%= fixtures.dailyDoneToday ? 'اتنزل ✅' : 'لسه' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">آخر كارت يوم</span>
+        <span class="status-val"><%= fixtures.lastDailyAt ? formatDate(fixtures.lastDailyAt) + ' · ' + fixtures.lastDailyMatches + ' ماتش' : '—' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">ماتشات اليوم المحفوظة</span>
+        <span class="status-val"><%= fixtures.cacheCount %> ماتش<%= fixtures.cacheDate ? ' · ' + fixtures.cacheDate : '' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">كروت «بعد قليل» اتنزلت</span>
+        <span class="status-val"><%= fixtures.postedSoon %></span>
+      </div>
+
+      <form method="post" action="/admin/fixtures-daily" style="margin-top:12px">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-ghost" type="submit">🖼️ ابعت كارت مباريات النهارده دلوقتي</button>
+      </form>
+      <span class="help">بيستخدم نفس الكود، وبيحترم إعداد «كروت المباريات». لو كله تمام بيظهر الكارت على القناة فورًا.</span>
+    </div>
   </div>
 
   <!-- ============================ التحكم ============================ -->

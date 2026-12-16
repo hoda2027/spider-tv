@@ -14,6 +14,7 @@
 
 const app = require('./app');
 const feed = require('./lib/feed');
+const fixturesRun = require('./lib/fixtures-run');
 const { DATA_DIR } = require('./lib/blobs');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -36,7 +37,9 @@ const FIRST_CHECK_MS = Math.max(0, Number(process.env.FIRST_CHECK_DELAY_MS || 50
 
 let firstTimer = null;
 let checkTimer = null;
+let fixturesTimer = null;
 let keepAliveTimer = null;
+// قفل واحد لكل الشغل: وظيفة واحدة بس بتشتغل في اللحظة (بوستات أو كارت مباريات).
 let checking = false;
 let stopping = false;
 
@@ -59,6 +62,32 @@ async function runScheduledCheck() {
     }
   } catch (err) {
     console.error('[SPIDER TV] الفحص الداخلي وقع:', err && err.stack ? err.stack : err);
+  } finally {
+    checking = false;
+  }
+}
+
+/**
+ * كروت المباريات على نفس المؤقت، بقفل مشترك مع فحص البوستات.
+ * الترتيب: كارت «بعد قليل» الأول (وقته حرج)، وبعده كارت اليوم.
+ */
+async function runFixturesTick() {
+  if (checking || stopping) return;
+  checking = true;
+  try {
+    const soon = await fixturesRun.runSoon({ trigger: 'schedule' });
+    if (soon.posted > 0) {
+      console.log(`[SPIDER TV] كارت «بعد قليل» اتنزل: ${soon.matches.join(' | ')}`);
+    }
+    for (const error of soon.errors || []) console.warn(`[SPIDER TV] كارت بعد قليل: ${error}`);
+
+    const daily = await fixturesRun.runDaily({ trigger: 'schedule' });
+    if (daily.posted) {
+      console.log(`[SPIDER TV] كارت مباريات اليوم اتنزل (${daily.matches} ماتش).`);
+    }
+    for (const error of daily.errors || []) console.warn(`[SPIDER TV] كارت اليوم: ${error}`);
+  } catch (err) {
+    console.error('[SPIDER TV] وظيفة كروت المباريات وقعت:', err && err.stack ? err.stack : err);
   } finally {
     checking = false;
   }
@@ -91,6 +120,9 @@ const server = app.listen(PORT, () => {
     runScheduledCheck();
     checkTimer = setInterval(runScheduledCheck, TICK_MS);
     if (checkTimer.unref) checkTimer.unref();
+    // كروت المباريات على نفس النبض، بعد ما فحص البوستات ياخد أول لفة.
+    fixturesTimer = setInterval(runFixturesTick, TICK_MS);
+    if (fixturesTimer.unref) fixturesTimer.unref();
   }, FIRST_CHECK_MS);
   if (firstTimer.unref) firstTimer.unref();
 
@@ -104,6 +136,7 @@ function shutdown(signal) {
   console.log(`[SPIDER TV] ${signal}: بوقف السيرفر...`);
   if (firstTimer) clearTimeout(firstTimer);
   if (checkTimer) clearInterval(checkTimer);
+  if (fixturesTimer) clearInterval(fixturesTimer);
   if (keepAliveTimer) clearInterval(keepAliveTimer);
   server.close(() => {});
   // لو فيه فحص شغال، بنديله فرصة يخلص عشان مايحصلش نشر مكرر بعد إعادة التشغيل.

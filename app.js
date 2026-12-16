@@ -16,6 +16,7 @@ const session = require('cookie-session');
 const store = require('./lib/store');
 const feed = require('./lib/feed');
 const settingsLib = require('./lib/settings');
+const fixturesRun = require('./lib/fixtures-run');
 const xtream = require('./lib/xtream');
 const { verifyPassword, safeEqual } = require('./lib/auth');
 const telegram = require('./lib/telegram');
@@ -268,6 +269,32 @@ app.post('/admin/logout', requireAdmin, requireCsrf, (req, res) => {
   res.redirect('/');
 });
 
+/** حالة كروت المباريات للوحة — لو حصل خطأ الصفحة تفضل شغالة. */
+async function fixturesStatus() {
+  try {
+    return await fixturesRun.getStatus();
+  } catch (err) {
+    console.error('[SPIDER TV] مقدرتش أقرا حالة كروت المباريات:', err && err.message);
+    return {
+      enabled: false,
+      rendererReady: false,
+      rendererError: 'مقدرتش أقرا الحالة',
+      postTime: '00:00',
+      leadMinutes: 30,
+      today: '',
+      dailyDoneToday: false,
+      lastDailyAt: null,
+      lastDailyMatches: 0,
+      cacheDate: null,
+      cacheCount: 0,
+      postedSoon: 0,
+      lastRun: null,
+      totals: { daily: 0, soon: 0, errors: 0 },
+      telegramReady: telegram.isConfigured(),
+    };
+  }
+}
+
 async function feedStatus() {
   // لو التخزين وقع لأي سبب، لوحة التحكم تفضل شغالة بدل ما الصفحة تقع.
   try {
@@ -311,6 +338,7 @@ app.get(
       updates: await store.listUpdates(),
       telegramReady: telegram.isConfigured(),
       feed: await feedStatus(),
+      fixtures: await fixturesStatus(),
     });
   })
 );
@@ -362,6 +390,34 @@ app.post(
     const telegramChannel = settingsLib.normalizeChannel(req.body.telegramChannel);
     // خانة الاختيار بتبعت «on» لما تكون متعلمة، ومبتتبعتش خالص لما تتشال.
     const cardEnabled = settingsLib.normalizeFlag(req.body.cardEnabled, false);
+    const fixturesEnabled = settingsLib.normalizeFlag(req.body.fixturesEnabled, false);
+    const currentExcluded = (await settingsLib.getSettings()).fixturesExcludedCompetitions || [];
+    const fixturesPostTime = settingsLib.normalizeClock(
+      req.body.fixturesPostTime,
+      settingsLib.DEFAULTS.fixturesPostTime
+    );
+    const fixturesLeadMinutes = Math.max(
+      5,
+      Math.min(180, Number(req.body.fixturesLeadMinutes) || settingsLib.DEFAULTS.fixturesLeadMinutes)
+    );
+    const fixturesExcludedCompetitions = Object.prototype.hasOwnProperty.call(
+      req.body,
+      'fixturesExcludedCompetitions'
+    )
+      ? settingsLib.cleanList(req.body.fixturesExcludedCompetitions)
+      : currentExcluded;
+    const currentSettings = await settingsLib.getSettings();
+    // القوايم بتتغير بس لو الخانة اتبعتت فعلًا — عشان أي حفظ من غيرها مايمسحهاش.
+    const has = (field) => Object.prototype.hasOwnProperty.call(req.body, field);
+    const fixturesRules = {
+      ...currentSettings.fixturesRules,
+      ...(has('rulesEgyptClubs') ? { egyptClubs: settingsLib.cleanList(req.body.rulesEgyptClubs) } : {}),
+      ...(has('rulesBigClubs') ? { bigClubs: settingsLib.cleanList(req.body.rulesBigClubs) } : {}),
+      ...(has('rulesBigCompetitions')
+        ? { bigCompetitions: settingsLib.cleanList(req.body.rulesBigCompetitions) }
+        : {}),
+      ...(has('rulesSalahTeams') ? { salahTeams: settingsLib.cleanList(req.body.rulesSalahTeams) } : {}),
+    };
 
     if (m3uUrl && !isHttpUrl(m3uUrl)) {
       flash(req, 'error', 'رابط m3u لازم يبدأ بـ http:// أو https://');
@@ -398,14 +454,59 @@ app.post(
       note = 'مفيش رابط محفوظ — الفحص هيفضل واقف لحد ما تحط الرابط.';
     }
 
-    await settingsLib.saveSettings({ m3uUrl, intervalMinutes, postsPerRun, telegramChannel, cardEnabled });
+    await settingsLib.saveSettings({
+      m3uUrl,
+      intervalMinutes,
+      postsPerRun,
+      telegramChannel,
+      cardEnabled,
+      fixturesEnabled,
+      fixturesPostTime,
+      fixturesLeadMinutes,
+      fixturesExcludedCompetitions,
+      fixturesRules,
+    });
     const channelNote = `القناة: ${settingsLib.resolveChannel({ telegramChannel })}`;
     const cardNote = cardEnabled ? 'وكارت الإعلان شغال.' : 'وكارت الإعلان مقفول — البوستات هتنزل بالبوستر الأصلي.';
+    const fixturesNote = fixturesEnabled
+      ? `وكروت المباريات شغالة (كارت اليوم الساعة ${fixturesPostTime}، وكارت «بعد قليل» قبل كل ماتش مهم بـ ${fixturesLeadMinutes} دقيقة).`
+      : 'وكروت المباريات مقفولة.';
     flash(
       req,
       'success',
-      `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${channelNote}. ${cardNote} ${note}`
+      `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${channelNote}. ${cardNote} ${fixturesNote} ${note}`
     );
+    res.redirect('/admin');
+  })
+);
+
+app.post(
+  '/admin/fixtures-daily',
+  requireAdmin,
+  requireCsrf,
+  wrap(async (req, res) => {
+    let result = null;
+    try {
+      result = await fixturesRun.runDaily({ trigger: 'manual' });
+    } catch (err) {
+      console.error('[SPIDER TV] كارت المباريات اليدوي وقع:', err && err.stack ? err.stack : err);
+      flash(req, 'error', 'كارت المباريات ماقدرش يكمل. التفاصيل في سجل السيرفر.');
+      return res.redirect('/admin');
+    }
+
+    if (result.posted) {
+      flash(req, 'success', `كارت مباريات اليوم اتنزل على القناة (${result.matches} ماتش) ✅`);
+    } else if (result.skipped === 'disabled') {
+      flash(req, 'warning', 'كروت المباريات مقفولة من الإعدادات — علّم على الخانة الأول.');
+    } else if (result.skipped === 'renderer-missing') {
+      flash(req, 'warning', 'رسمة كروت المباريات لسه مش متاحة على السيرفر، فمفيش كارت اتبعت.');
+    } else if (result.skipped === 'no-upcoming') {
+      flash(req, 'warning', 'مفيش ماتشات لسه ما بدأتش النهارده، فمفيش كارت اتنزل.');
+    } else if (result.errors.length) {
+      flash(req, 'error', `مفيش كارت: ${result.errors[0]}`);
+    } else {
+      flash(req, 'warning', 'مفيش حاجة اتبعتت.');
+    }
     res.redirect('/admin');
   })
 );
