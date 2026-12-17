@@ -1,203 +1,599 @@
 <%- include('partials/head') %>
 
-<section class="section">
-  <div class="section-head">
-    <h2 class="section-title">لوحة التحكم</h2>
+<% if (true) { %>
+<div class="admin-topbar">
+  <a class="tb-btn tb-account" href="#account-menu" aria-label="الحساب"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></a>
+  <a class="tb-brand" href="/admin">
+    <img src="/static/logo-mark.png" alt="" class="tb-logo">
+    <span class="tb-brand-text">SPIDER<span class="tb-tv">TV</span></span>
+  </a>
+  <a class="tb-btn tb-menu" href="#nav-drawer" aria-label="الأقسام">☰</a>
+</div>
+
+<div id="account-menu" class="drawer">
+  <a class="drawer-backdrop" href="#"></a>
+  <div class="drawer-panel drawer-panel-sm">
+    <a class="drawer-link" href="/admin?tab=settings">ضبط</a>
     <form method="post" action="/admin/logout">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <button class="btn btn-ghost btn-sm" type="submit">خروج</button>
+      <button class="drawer-link drawer-btn" type="submit">تسجيل خروج</button>
     </form>
   </div>
+</div>
 
-  <div class="stats">
-    <div class="stat"><span class="stat-num"><%= subscribers.length %></span><span class="stat-label">مشترك</span></div>
-    <div class="stat"><span class="stat-num"><%= updates.length %></span><span class="stat-label">تحديث منشور</span></div>
-    <div class="stat">
-      <span class="stat-num"><%= telegramReady ? 'جاهز' : 'ناقص' %></span>
-      <span class="stat-label">تليجرام</span>
+<div id="nav-drawer" class="drawer drawer-left">
+  <a class="drawer-backdrop" href="#"></a>
+  <div class="drawer-panel">
+    <div class="drawer-title">الأقسام</div>
+    <% sections.forEach(function (section) { %>
+      <a class="drawer-link <%= tab === section.id ? 'drawer-on' : '' %>" href="/admin?tab=<%= section.id %>"><%= section.label %></a>
+    <% }); %>
+    <a class="drawer-close" href="#">إغلاق ✕</a>
+  </div>
+</div>
+
+<style>
+  header.topbar { display: none; }
+  body { padding-top: 62px; }
+  .admin-topbar { position: fixed; top: 0; left: 0; right: 0; height: 62px; z-index: 70; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--line-strong); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .tb-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.06); color: var(--text); text-decoration: none; font-size: 20px; line-height: 1; }
+  .tb-btn:hover { background: rgba(255,255,255,.13); }
+  .tb-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); position: absolute; left: 50%; transform: translateX(-50%); }
+  .tb-logo { width: 30px; height: 30px; object-fit: contain; }
+  .tb-brand-text { font-weight: 800; font-size: 17px; letter-spacing: .5px; }
+  .tb-tv { color: #2fd67b; }
+  .drawer { position: fixed; inset: 0; z-index: 80; visibility: hidden; pointer-events: none; }
+  .drawer:target { visibility: visible; pointer-events: auto; }
+  .drawer-backdrop { position: absolute; inset: 0; display: block; background: rgba(0, 0, 0, .58); opacity: 0; transition: opacity .22s ease; }
+  .drawer:target .drawer-backdrop { opacity: 1; }
+  .drawer-panel { position: absolute; top: 0; right: 0; height: 100%; width: 232px; max-width: 82vw; background: var(--surface); border-inline-start: 1px solid var(--line-strong); padding: 16px; display: flex; flex-direction: column; gap: 8px; overflow: auto; transform: translateX(105%); transition: transform .24s cubic-bezier(.22,.61,.36,1); will-change: transform; }
+  .drawer:target .drawer-panel { transform: translateX(0); }
+  .drawer-left .drawer-panel { right: auto; left: 0; border-inline-start: 0; border-inline-end: 1px solid var(--line-strong); transform: translateX(-105%); }
+  .drawer-left:target .drawer-panel { transform: translateX(0); }
+  .drawer-panel-sm { width: 216px; }
+  @media (prefers-reduced-motion: reduce) { .drawer-panel, .drawer-backdrop { transition: none; } }
+  .drawer-title { font-weight: 800; font-size: 15px; opacity: .8; margin-bottom: 6px; }
+  .drawer-link { display: block; padding: 13px 15px; border-radius: 12px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.05); font-weight: 700; font-size: 15px; width: 100%; text-align: start; border: 0; cursor: pointer; font-family: inherit; }
+  .drawer-link.drawer-on { background: #2fd67b; color: #04140b; }
+  .drawer-close { margin-top: auto; text-align: center; padding: 11px; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--text); text-decoration: none; font-weight: 700; }
+  .admin-light { --surface: #ffffff; --surface-2: #eef1f6; --line: rgba(0,0,0,.10); --line-strong: rgba(0,0,0,.18); --text: #14181f; --muted: #5b6472; --dim: #8b93a1; color: var(--text); }
+  .admin-light::before { content: ''; position: fixed; inset: 0; background: #f4f6f9; z-index: -1; }
+  .admin-light .panel, .admin-light .kpi, .admin-light .drawer-panel, .admin-light .admin-topbar { background: #ffffff; }
+  .admin-light .drawer-link, .admin-light .drawer-close, .admin-light .tb-btn { background: rgba(0,0,0,.06); }
+  .admin-light .drawer-link.drawer-on { background: #2fd67b; color: #04140b; }
+  .admin-light .tick { background: rgba(0,0,0,.05); }
+  .admin-light .input, .admin-light .select, .admin-light .textarea { background: #ffffff; color: #14181f; border-color: rgba(0,0,0,.18); }
+  .admin-light .status-row { border-color: rgba(0,0,0,.10); }
+  .admin-light .btn-ghost { background: rgba(0,0,0,.06); color: #14181f; }
+</style>
+<% } %>
+
+<section class="section <%= adminTheme === 'light' ? 'admin-light' : '' %>">
+
+  <div class="dash-head">
+    <div>
+      <h2 class="dash-title">لوحة التحكم</h2>
+      <p class="dash-sub">متابعة سيرفر سبايدر والنشر على القناة — كل حاجة من هنا.</p>
+    </div>
+  </div>
+
+  <!-- ============================ الأرقام ============================ -->
+  <div class="kpi-grid">
+    <div class="kpi">
+      <span class="kpi-label">اتنشر على القناة</span>
+      <span class="kpi-num"><%= feed.totalPosted %></span>
+      <span class="kpi-foot">إجمالي من أول تشغيل</span>
+    </div>
+
+    <div class="kpi">
+      <span class="kpi-label">في الطابور</span>
+      <span class="kpi-num"><%= feed.pending %></span>
+      <span class="kpi-foot">مستني دوره في الفحص الجاي</span>
+    </div>
+
+    <div class="kpi">
+      <span class="kpi-label">آخر فحص</span>
+      <span class="kpi-num kpi-num-sm"><%= feed.lastCheckAt ? formatDate(feed.lastCheckAt) : 'لسه' %></span>
+      <span class="kpi-foot"><%= feed.initialized ? ('كل ' + feed.intervalMinutes + ' دقيقة') : 'مستني أول فحص' %></span>
+    </div>
+
+    <div class="kpi">
+      <span class="kpi-label">حالة الفحص</span>
+      <span class="kpi-state">
+        <% if (feed.paused) { %>
+          <span class="badge badge-off">واقف</span>
+        <% } else if (!feed.sourceReady) { %>
+          <span class="badge badge-warn">محتاج رابط</span>
+        <% } else if (feed.lastRun && feed.lastRun.errors && feed.lastRun.errors.length) { %>
+          <span class="badge badge-warn">شغال بمشكلة</span>
+        <% } else { %>
+          <span class="badge badge-ok">شغال</span>
+        <% } %>
+      </span>
+      <span class="kpi-foot"><%= feed.paused ? 'مفيش بوستات هتنزل' : 'بيشتغل لوحده' %></span>
     </div>
   </div>
 
   <% if (!telegramReady) { %>
     <div class="alert alert-warning">
-      إعدادات تليجرام مش مكتملة. التحديثات هتتنشر على الموقع بس، ومش هتتبعت للقناة.
-      ضيّف <code>TELEGRAM_BOT_TOKEN</code> و<code>TELEGRAM_CHANNEL_ID</code> في إعدادات Netlify.
+      إعدادات تليجرام مش مكتملة. البوستات مش هتوصل للقناة.
+      ضيّف <code>TELEGRAM_BOT_TOKEN</code> في Variables على Railway، واكتب اسم القناة تحت في إعدادات الفحص.
     </div>
   <% } %>
 
-  <div class="card">
-    <div class="section-head">
-      <h3 class="card-title">متابعة سيرفر سبايدر</h3>
-      <form method="post" action="/admin/feed-check">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn btn-primary btn-sm" type="submit">افحص دلوقتي</button>
-      </form>
-    </div>
-    <p class="muted small">
-      اللوحة بتفحص سيرفر سبايدر كل نص ساعة. أي مسلسل أو فيلم أو حلقة جديدة تنزل عليه، بتتنشر أوتوماتيك على قناة تليجرام:
-      الاسم، الحلقة، القسم، القصة، وصورة العمل.
-    </p>
 
-    <% if (!feed.xtreamReady) { %>
-      <div class="alert alert-warning">
-        إعدادات سيرفر سبايدر ناقصة:
-        <% feed.xtreamMissing.forEach(function (name) { %><code><%= name %></code> <% }); %>
-        — ضيّفهم في متغيرات البيئة على Netlify. الفحص مش هيشتغل غير لما يكونوا موجودين.
+<% if (tab === 'feed' || tab === 'fixtures') { %>
+  <% if (tab) { %>
+  <!-- ============================ الإعدادات ============================ -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title"><%= tab === 'fixtures' ? 'كروت المباريات' : 'إعدادات الفحص' %></h3>
+        <p class="panel-sub">أي تعديل هنا بيتحفظ في التخزين، وبيتطبّق على الفحص الجاي على طول — من غير Deploy.</p>
       </div>
-    <% } %>
-
-    <div class="table-wrap">
-      <table class="table">
-        <tbody>
-          <tr>
-            <th>آخر فحص</th>
-            <td><%= feed.lastCheckAt ? formatDate(feed.lastCheckAt) : 'لسه محصلش فحص' %></td>
-          </tr>
-          <tr>
-            <th>الحالة</th>
-            <td>
-              <% if (!feed.initialized) { %>
-                <span class="muted">مستني أول فحص — أول فحص بيسجّل الوقت بس، ومبينشرش أي حاجة قديمة.</span>
-              <% } else if (feed.lastRun && feed.lastRun.errors && feed.lastRun.errors.length) { %>
-                شغال، بس آخر فحص كان فيه مشكلة
-              <% } else { %>
-                شغال ✅
-              <% } %>
-            </td>
-          </tr>
-          <tr>
-            <th>اتنشر في آخر فحص</th>
-            <td><%= feed.lastRun ? (feed.lastRun.postedCount || 0) : 0 %> بوست</td>
-          </tr>
-          <tr>
-            <th>مستني الدور</th>
-            <td><%= feed.pending %> عنصر</td>
-          </tr>
-          <tr>
-            <th>إجمالي اللي اتنشر</th>
-            <td><%= feed.totalPosted %> بوست</td>
-          </tr>
-        </tbody>
-      </table>
     </div>
 
-    <% if (feed.lastRun && feed.lastRun.posted && feed.lastRun.posted.length) { %>
-      <ul class="admin-updates">
-        <% feed.lastRun.posted.forEach(function (entry) { %>
-          <li class="admin-update">
-            <div>
-              <div class="strong"><%= entry.label %><% if (entry.episode) { %> — الحلقة <%= entry.episode %><% } %></div>
-              <div class="muted small">
-                <%= entry.ok ? 'اتنشر على القناة' : 'فشل النشر' %> · <%= formatDate(entry.at) %>
-                <% if (entry.error) { %> · <%= entry.error %><% } %>
-              </div>
-            </div>
-          </li>
-        <% }); %>
-      </ul>
-    <% } %>
+    <form method="post" action="/admin/settings" class="panel-body">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="tab" value="<%= tab %>">
 
-    <% if (feed.lastRun && feed.lastRun.errors && feed.lastRun.errors.length) { %>
-      <p class="hint">آخر مشكلة: <%= feed.lastRun.errors[0] %></p>
-    <% } %>
-  </div>
+      <div <%= tab === 'feed' ? '' : 'hidden' %>>
 
-  <div class="grid-2">
-    <div class="card">
-      <h3 class="card-title">نشر تحديث جديد</h3>
-      <p class="muted small">أول ما تدوس نشر، التحديث بيظهر على الموقع وبيتبعت لقناة تليجرام في نفس اللحظة.</p>
-      <form method="post" action="/admin/updates">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label class="field">
-          <span class="label">العنوان</span>
-          <input class="input" type="text" name="title" required maxlength="160" placeholder="مثال: صيانة السيرفرات الليلة">
-        </label>
-        <label class="field">
-          <span class="label">النص</span>
-          <textarea class="input textarea" name="body" required maxlength="4000" rows="6" placeholder="اكتب تفاصيل التحديث هنا..."></textarea>
-        </label>
-        <button class="btn btn-primary btn-block" type="submit">نشر وإرسال لتليجرام</button>
-      </form>
-    </div>
+      <label class="field">
+        <span class="label">رابط m3u بتاع سيرفر سبايدر</span>
+        <input class="input" type="url" name="m3uUrl" dir="ltr" value="<%= feed.m3uUrl %>"
+               placeholder="http://example.com:8080/get.php?username=...&amp;password=...&amp;type=m3u_plus">
+        <span class="help">نفس اللينك اللي بتديه للمشتركين. الفحص بيقرا منه المسلسلات والأفلام والحلقات.</span>
+      </label>
 
-    <div class="card">
-      <h3 class="card-title">إضافة مشترك</h3>
-      <p class="muted small">الباسورد بيتخزن مشفّر، ومش هتقدر تشوفه بعد كده. لو نسيت، امسح المشترك وأنشئه من جديد.</p>
-      <form method="post" action="/admin/subscribers">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <label class="field">
-          <span class="label">اسم المستخدم</span>
-          <input class="input" type="text" name="username" required maxlength="32" dir="ltr" placeholder="ahmed_2010">
-        </label>
-        <label class="field">
-          <span class="label">الباسورد</span>
-          <input class="input" type="text" name="password" required minlength="6" dir="ltr" placeholder="6 حروف على الأقل">
-        </label>
-        <label class="field">
-          <span class="label">رابط m3u</span>
-          <input class="input" type="url" name="m3uUrl" required dir="ltr" placeholder="http://example.com/playlist/ahmed.m3u">
-        </label>
-        <button class="btn btn-primary btn-block" type="submit">إنشاء المشترك</button>
-      </form>
-    </div>
-  </div>
+      <label class="field">
+        <span class="label">قناة تليجرام</span>
+        <input class="input" type="text" name="telegramChannel" dir="ltr" value="<%= feed.telegramChannel %>"
+               placeholder="@SPIDERM2026">
+        <span class="help">القناة اللي البوستات بتنزل عليها. لو سبتها فاضية، هيستخدم <code>TELEGRAM_CHANNEL_ID</code>، ولو ده كمان فاضي هيستخدم @SPIDERM2026.</span>
+      </label>
 
-  <div class="card">
-    <h3 class="card-title">المشتركون</h3>
-    <% if (!subscribers.length) { %>
-      <p class="muted small">مفيش مشتركين لسه.</p>
-    <% } else { %>
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>اسم المستخدم</th>
-              <th>رابط m3u</th>
-              <th>تاريخ الإضافة</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <% subscribers.forEach(function (sub) { %>
-              <tr>
-                <td class="strong"><%= sub.username %></td>
-                <td class="mono ellipsis" dir="ltr" title="<%= sub.m3uUrl %>"><%= sub.m3uUrl %></td>
-                <td class="muted small"><%= formatDate(sub.createdAt) %></td>
-                <td class="actions-cell">
-                  <form method="post" action="/admin/subscribers/<%= sub.id %>/delete" onsubmit="return confirm('متأكد إنك عايز تمسح المشترك <%= sub.username %>؟');">
-                    <input type="hidden" name="_csrf" value="<%= csrf %>">
-                    <button class="btn btn-danger btn-sm" type="submit">مسح</button>
-                  </form>
-                </td>
-              </tr>
+      <div class="form-grid">
+        <label class="field">
+          <span class="label">الفحص كل قد إيه</span>
+          <select class="input select" name="intervalMinutes">
+            <% [5, 10, 15, 20, 25, 30].forEach(function (minutes) { %>
+              <option value="<%= minutes %>" <%= feed.intervalMinutes === minutes ? 'selected' : '' %>>كل <%= minutes %> دقيقة</option>
             <% }); %>
-          </tbody>
-        </table>
+          </select>
+          <span class="help">أسرع فحص ممكن ٥ دقايق.</span>
+        </label>
+
+        <label class="field">
+          <span class="label">كام بوست في الفحص الواحد</span>
+          <select class="input select" name="postsPerRun">
+            <% [1, 2, 3, 5, 8, 10].forEach(function (count) { %>
+              <option value="<%= count %>" <%= feed.postsPerRun === count ? 'selected' : '' %>><%= count %> بوست</option>
+            <% }); %>
+          </select>
+          <span class="help">الباقي بيفضل في الطابور وينزل في الفحص اللي بعده.</span>
+        </label>
       </div>
-    <% } %>
+
+      <% if (feed.cardEnabled && !feed.cardReady) { %>
+        <p class="help" style="color:#ffb4b4;margin:0 0 10px">
+          ⚠️ الكارت متعلم عليه لكن مش متاح على السيرفر دلوقتي (مكتبة الرسم أو خطوط العربية ناقصة) — البوستات بتنزل بالبوستر العادي لحد ما يتظبط.
+        </p>
+      <% } %>
+
+      <label class="switch">
+        <input type="checkbox" name="cardEnabled" value="on" <%= feed.cardEnabled ? 'checked' : '' %>>
+        <span class="switch-text">
+          <span class="switch-title">كارت إعلان جاهز مع كل بوست</span>
+          <span class="help">البوست بينزل بصورة واحدة جاهزة فيها البوستر واسم العمل والسنة والقصة وشعار القناة، بدل البوستر لوحده. لو قفلت الخانة، البوست هينزل بالبوستر الأصلي زي الأول. ولو حصلت أي مشكلة في توليد الكارت، البوست بينزل عادي ومش بيقف.</span>
+        </span>
+      </label>
+
+      </div>
+
+      <div <%= tab === 'fixtures' ? '' : 'hidden' %>>
+      <h4 class="panel-sub" style="margin:18px 0 10px">كروت المباريات</h4>
+
+      <% if (fixtures.enabled && !fixtures.rendererReady) { %>
+        <p class="help" style="color:#ffb4b4;margin:0 0 10px">
+          ⚠️ كروت المباريات متعلمة لكن رسمة الكارت لسه مش متاحة على السيرفر — مش هيطلع أي كارت لحد ما تتحط.
+        </p>
+      <% } %>
+
+      <label class="switch">
+        <input type="checkbox" name="fixturesEnabled" value="on" <%= fixtures.enabled ? 'checked' : '' %>>
+        <span class="switch-text">
+          <span class="switch-title">كروت المباريات (كارت اليوم + كارت «تشاهدون بعد قليل»)</span>
+          <span class="help">كارت واحد في اليوم فيه ماتشات اليوم، وكارت صغير قبل كل ماتش مهم بنص ساعة. لو قفلتها، مفيش أي كارت مباريات بينزل.</span>
+        </span>
+      </label>
+
+      <div class="form-grid">
+        <label class="field">
+          <span class="label">ميعاد كارت اليوم</span>
+          <input class="input" type="time" name="fixturesPostTime" dir="ltr" value="<%= fixtures.postTime %>">
+          <span class="help">بتوقيت القاهرة. الافتراضي 00:00.</span>
+        </label>
+
+        <label class="field">
+          <span class="label">كارت «بعد قليل» قبل الماتش بكام دقيقة</span>
+          <input class="input" type="number" name="fixturesLeadMinutes" min="5" max="180" dir="ltr" value="<%= fixtures.leadMinutes %>">
+          <span class="help">الافتراضي ٣٠ دقيقة.</span>
+        </label>
+      </div>
+
+      <style>
+        .picker { border: 1px solid rgba(255,255,255,.14); border-radius: 14px; margin: 0 0 12px; background: rgba(255,255,255,.03); }
+        .picker > summary { cursor: pointer; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; list-style: none; }
+        .picker > summary::-webkit-details-marker { display: none; }
+        .picker > summary::before { content: '▾'; margin-inline-end: 8px; opacity: .7; }
+        .picker[open] > summary::before { content: '▴'; }
+        .picker-title { font-weight: 700; flex: 1; }
+        .picker-count { font-size: 12px; opacity: .7; }
+        .picker-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; padding: 4px 14px 14px; max-height: 340px; overflow: auto; }
+        .tick { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.04); cursor: pointer; font-size: 13px; }
+        .tick input { accent-color: #2fd67b; width: 16px; height: 16px; }
+        .picker .help { margin: 0 14px 8px; }
+      </style>
+
+      <input type="hidden" name="fixturesGroups" value="1">
+
+      <details class="picker" open>
+        <summary>
+          <span class="picker-title">الدوريات الكبرى</span>
+          <span class="picker-count"><%= fixtures.tickedLeagues.length %> من <%= fixtures.leagues.length %> متعلم</span>
+        </summary>
+        <p class="help">الماتش بيظهر على كارت اليوم بس لو بطولته متعلمة هنا. دوس على اسم البطولة عشان تعلّمها أو تشيلها.</p>
+        <div class="picker-body">
+          <% fixtures.leagues.forEach(function (name) { %>
+            <label class="tick">
+              <input type="checkbox" name="fixturesLeagues" value="<%= name %>" <%= fixtures.tickedLeagues.indexOf(name) >= 0 ? 'checked' : '' %>>
+              <span><%= name %></span>
+            </label>
+          <% }); %>
+        </div>
+      </details>
+
+      <details class="picker">
+        <summary>
+          <span class="picker-title">البطولات العالمية والكؤوس</span>
+          <span class="picker-count"><%= fixtures.tickedCups.length %> من <%= fixtures.cups.length %> متعلم</span>
+        </summary>
+        <p class="help">نفس القاعدة: البطولة المتعلمة بس هي اللي بتظهر على الكارت. الكؤوس زي كأس كاراباو وكأس إيطاليا مكانها هنا.</p>
+        <div class="picker-body">
+          <% fixtures.cups.forEach(function (name) { %>
+            <label class="tick">
+              <input type="checkbox" name="fixturesCups" value="<%= name %>" <%= fixtures.tickedCups.indexOf(name) >= 0 ? 'checked' : '' %>>
+              <span><%= name %></span>
+            </label>
+          <% }); %>
+        </div>
+      </details>
+
+      <details class="picker">
+        <summary>
+          <span class="picker-title">الأندية</span>
+          <span class="picker-count"><%= fixtures.tickedClubs.length %> من <%= fixtures.clubs.length %> متعلم</span>
+        </summary>
+        <p class="help">كارت «تشاهدون بعد قليل» بينزل بس لماتش فيه نادي متعلم هنا. علّم أنديتك المهمة.</p>
+        <div class="picker-body">
+          <% fixtures.clubs.forEach(function (name) { %>
+            <label class="tick">
+              <input type="checkbox" name="fixturesClubs" value="<%= name %>" <%= fixtures.tickedClubs.indexOf(name) >= 0 ? 'checked' : '' %>>
+              <span><%= name %></span>
+            </label>
+          <% }); %>
+        </div>
+      </details>
+
+      </div>
+
+      <button class="btn btn-primary" type="submit">حفظ الإعدادات</button>
+    </form>
   </div>
 
-  <div class="card">
-    <h3 class="card-title">التحديثات المنشورة</h3>
-    <% if (!updates.length) { %>
-      <p class="muted small">مفيش تحديثات لسه.</p>
-    <% } else { %>
-      <ul class="admin-updates">
-        <% updates.forEach(function (update) { %>
-          <li class="admin-update">
-            <div>
-              <div class="strong"><%= update.title %></div>
-              <div class="muted small"><%= formatDate(update.createdAt) %></div>
-            </div>
-            <form method="post" action="/admin/updates/<%= update.id %>/delete" onsubmit="return confirm('مسح التحديث من الموقع؟');">
-              <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <button class="btn btn-danger btn-sm" type="submit">مسح</button>
-            </form>
-          </li>
-        <% }); %>
-      </ul>
-    <% } %>
+<% if (tab === 'fixtures') { %>
+  <!-- ========================= كروت المباريات ========================= -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">كروت المباريات</h3>
+        <p class="panel-sub">كارت اليوم وكارت «تشاهدون بعد قليل» — حالتهم دلوقتي.</p>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <div class="status-row">
+        <span class="status-key">الحالة</span>
+        <span class="status-val"><%= fixtures.enabled ? 'شغالة' : 'مقفولة' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">رسمة الكارت</span>
+        <span class="status-val"><%= fixtures.rendererReady ? 'جاهزة ✅' : 'لسه مش متاحة' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">كارت النهارده</span>
+        <span class="status-val"><%= fixtures.dailyDoneToday ? 'اتنزل ✅' : 'لسه' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">آخر كارت يوم</span>
+        <span class="status-val"><%= fixtures.lastDailyAt ? formatDate(fixtures.lastDailyAt) + ' · ' + fixtures.lastDailyMatches + ' ماتش' : '—' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">ماتشات اليوم المحفوظة</span>
+        <span class="status-val"><%= fixtures.cacheCount %> ماتش<%= fixtures.cacheDate ? ' · ' + fixtures.cacheDate : '' %></span>
+      </div>
+      <div class="status-row">
+        <span class="status-key">كروت «بعد قليل» اتنزلت</span>
+        <span class="status-val"><%= fixtures.postedSoon %></span>
+      </div>
+
+      <form method="post" action="/admin/fixtures-daily" style="margin-top:12px">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="tab" value="<%= tab %>">
+        <button class="btn btn-ghost" type="submit">🖼️ ابعت كارت مباريات النهارده دلوقتي</button>
+      </form>
+      <span class="help">بيستخدم نفس الكود، وبيحترم إعداد «كروت المباريات». لو كله تمام بيظهر الكارت على القناة فورًا.</span>
+    </div>
   </div>
+
+<% } %>
+<% } %>
+<% } %>
+<% if (tab === 'feed') { %>
+  <!-- ============================ التحكم ============================ -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">التحكم في الفحص</h3>
+        <p class="panel-sub">
+          <% if (feed.paused) { %>
+            الفحص واقف دلوقتي — مفيش أي حاجة بتنزل على القناة.
+          <% } else { %>
+            الفحص شغال. لو عايز توقفه مؤقتاً، دوس «وقّف الفحص».
+          <% } %>
+        </p>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <div class="actions-row">
+        <form method="post" action="/admin/pause">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="tab" value="<%= tab %>">
+          <% if (feed.paused) { %>
+            <button class="btn btn-primary" type="submit">▶️ رجّع الفحص</button>
+          <% } else { %>
+            <button class="btn btn-danger" type="submit">⏸ وقّف الفحص</button>
+          <% } %>
+        </form>
+
+        <form method="post" action="/admin/feed-check">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="tab" value="<%= tab %>">
+          <button class="btn btn-ghost" type="submit">⚡ افحص دلوقتي</button>
+        </form>
+      </div>
+      <p class="help">
+        «افحص دلوقتي» بيشتغل حتى لو الفحص واقف — عشان تجرّب من غير ما ترجّع الجدول.
+      </p>
+    </div>
+  </div>
+
+<% } %>
+<% if (tab === 'status') { %>
+  <!-- ============================ حالة السيرفر ============================ -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">حالة سيرفر سبايدر</h3>
+        <p class="panel-sub">آخر فحص عمل إيه بالظبط.</p>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <% if (!feed.sourceReady) { %>
+        <div class="alert alert-warning">
+          <%= feed.sourceError %>
+        </div>
+      <% } else if (feed.sourceFromEnv) { %>
+        <div class="alert alert-warning">
+          الفحص شغال بمتغيرات البيئة القديمة (<code>XTREAM_BASE</code>). حط الرابط فوق عشان يبقى كل حاجة من اللوحة.
+        </div>
+      <% } %>
+
+      <div class="status-list">
+        <div class="status-row">
+          <span class="status-key">السيرفر</span>
+          <span class="status-val mono" dir="ltr"><%= feed.sourceHost || '—' %></span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">آخر فحص</span>
+          <span class="status-val"><%= feed.lastCheckAt ? formatDate(feed.lastCheckAt) : 'لسه محصلش فحص' %></span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">الفحص الجاي</span>
+          <span class="status-val">
+            <% if (feed.paused) { %>
+              واقف
+            <% } else if (feed.nextDueAt) { %>
+              <%= formatDate(feed.nextDueAt) %>
+            <% } else { %>
+              مع أول فحص
+            <% } %>
+          </span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">اتنشر في آخر فحص</span>
+          <span class="status-val"><%= feed.lastRun ? (feed.lastRun.postedCount || 0) : 0 %> بوست</span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">عدد الفحوصات</span>
+          <span class="status-val"><%= feed.totalRuns %></span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">التليجرام</span>
+          <span class="status-val"><%= telegramReady ? 'جاهز ✅' : 'ناقص إعدادات ⚠️' %></span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">القناة</span>
+          <span class="status-val mono" dir="ltr"><%= feed.telegramChannel || '—' %></span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">TMDB</span>
+          <span class="status-val"><%= feed.tmdbReady ? 'جاهز ✅' : 'مش مضبوط — هستخدم بيانات السيرفر' %></span>
+        </div>
+      </div>
+
+      <% if (!feed.initialized) { %>
+        <p class="hint">أول فحص بيسجّل الوقت بس ومبينشرش أي حاجة قديمة. من بعده، أي حلقة جديدة أو فلم جديد بينزل على القناة.</p>
+      <% } %>
+
+      <% if (feed.lastRun && feed.lastRun.posted && feed.lastRun.posted.length) { %>
+        <h4 class="mini-title">اللي اتنشر في آخر فحص</h4>
+        <ul class="admin-updates">
+          <% feed.lastRun.posted.forEach(function (entry) { %>
+            <li class="admin-update">
+              <div>
+                <div class="strong">
+                  <%= entry.label || 'بدون اسم' %>
+                  <% if (entry.episode) { %> — الحلقة <%= entry.episode %><% } %>
+                  <% if (entry.kind === 'movie') { %> <span class="tag">فلم</span><% } %>
+                </div>
+                <div class="muted small">
+                  <%= entry.ok ? 'اتنشر على القناة ✅' : 'فشل النشر ❌' %> · <%= formatDate(entry.at) %>
+                  <% if (entry.error) { %> · <%= entry.error %><% } %>
+                </div>
+              </div>
+            </li>
+          <% }); %>
+        </ul>
+      <% } %>
+
+      <% if (feed.lastRun && feed.lastRun.errors && feed.lastRun.errors.length) { %>
+        <div class="alert alert-error">
+          <strong>آخر مشكلة:</strong> <%= feed.lastRun.errors[0] %>
+        </div>
+      <% } %>
+
+      <% if (feed.lastRun && feed.lastRun.deferred && feed.lastRun.deferred.length) { %>
+        <div class="alert alert-warning">
+          <strong>مستني ترجمة:</strong>
+          <%= feed.lastRun.deferred.length %> بوست اتأجل للفحص الجاي —
+          <%= feed.lastRun.deferred[0].label || 'بدون اسم' %>: <%= feed.lastRun.deferred[0].error %>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+<% } %>
+<% if (tab === 'settings') { %>
+  <!-- ============================== ضبط ============================== -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">تغيير باسورد اللوحة</h3>
+        <p class="panel-sub">بيتحفظ مشفّر في التخزين، وبيشتغل على طول من غير Deploy. متغير Railway بيفضل كبداية لو الباسورد اتنسي.</p>
+      </div>
+    </div>
+    <form method="post" action="/admin/password" class="panel-body">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="tab" value="<%= tab %>">
+      <label class="field">
+        <span class="label">الباسورد الحالي</span>
+        <input class="input" type="password" name="currentPassword" autocomplete="current-password" required>
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span class="label">الباسورد الجديد</span>
+          <input class="input" type="password" name="newPassword" minlength="8" autocomplete="new-password" required>
+          <span class="help">٨ حروف على الأقل.</span>
+        </label>
+        <label class="field">
+          <span class="label">تأكيد الباسورد الجديد</span>
+          <input class="input" type="password" name="confirmPassword" minlength="8" autocomplete="new-password" required>
+        </label>
+      </div>
+      <button class="btn btn-primary" type="submit">غيّر الباسورد</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">شكل اللوحة</h3>
+        <p class="panel-sub">التبديل بين الأسود والأبيض — بيخص اللوحة بس، الموقع والقناة مالهمش علاقة.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="actions-row">
+        <form method="post" action="/admin/theme">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="tab" value="<%= tab %>">
+          <button class="btn btn-ghost" type="submit"><%= adminTheme === 'light' ? '🌙 حوّل للأسود' : '☀️ حوّل للأبيض' %></button>
+        </form>
+        <form method="post" action="/admin/logout">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-danger" type="submit">خروج من اللوحة</button>
+        </form>
+      </div>
+      <p class="help">الشكل الحالي: <strong><%= adminTheme === 'light' ? 'أبيض' : 'أسود' %></strong> — محفوظ، وبيرجع زي ما هو بعد أي فتح.</p>
+    </div>
+  </div>
+<% } %>
+
+<% if (tab === 'updates') { %>
+  <!-- ============================ نشر تحديث جديد ============================ -->
+  <div class="panel">
+      <div class="panel-head">
+        <h3 class="panel-title">نشر تحديث جديد</h3>
+      </div>
+      <div class="panel-body">
+        <p class="muted small">أول ما تدوس نشر، التحديث بيظهر على الموقع وبيتبعت لقناة تليجرام في نفس اللحظة.</p>
+        <form method="post" action="/admin/updates">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="tab" value="<%= tab %>">
+          <label class="field">
+            <span class="label">العنوان</span>
+            <input class="input" type="text" name="title" required maxlength="160" placeholder="مثال: صيانة السيرفرات الليلة">
+          </label>
+          <label class="field">
+            <span class="label">النص</span>
+            <textarea class="input textarea" name="body" required maxlength="4000" rows="6" placeholder="اكتب تفاصيل التحديث هنا..."></textarea>
+          </label>
+          <button class="btn btn-primary btn-block" type="submit">نشر وإرسال لتليجرام</button>
+        </form>
+      </div>
+    </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h3 class="panel-title">التحديثات المنشورة <span class="count"><%= updates.length %></span></h3>
+    </div>
+    <div class="panel-body">
+      <% if (!updates.length) { %>
+        <p class="muted small">مفيش تحديثات لسه.</p>
+      <% } else { %>
+        <ul class="admin-updates">
+          <% updates.forEach(function (update) { %>
+            <li class="admin-update">
+              <div>
+                <div class="strong"><%= update.title %></div>
+                <div class="muted small"><%= formatDate(update.createdAt) %></div>
+              </div>
+              <form method="post" action="/admin/updates/<%= update.id %>/delete" onsubmit="return confirm('مسح التحديث من الموقع؟');">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="tab" value="<%= tab %>">
+                <button class="btn btn-danger btn-sm" type="submit">مسح</button>
+              </form>
+            </li>
+          <% }); %>
+        </ul>
+      <% } %>
+    </div>
+  </div>
+
+<% } %>
 </section>
 
 <%- include('partials/foot') %>
