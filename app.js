@@ -370,7 +370,7 @@ app.get(
   wrap(async (req, res) => {
     res.render('admin', {
       title: 'لوحة التحكم',
-      tab: ADMIN_TABS.includes(req.query.tab) ? req.query.tab : ADMIN_SECTIONS[0].id,
+      tab: ADMIN_TABS.includes(req.query.tab) ? req.query.tab : '',
       sections: ADMIN_SECTIONS,
       adminTheme: (await settingsLib.getSettings()).adminTheme === 'light' ? 'light' : 'dark',
       updates: await store.listUpdates(),
