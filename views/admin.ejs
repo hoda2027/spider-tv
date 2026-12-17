@@ -21,7 +21,7 @@
   </div>
 </div>
 
-<div id="nav-drawer" class="drawer">
+<div id="nav-drawer" class="drawer drawer-left">
   <a class="drawer-backdrop" href="#"></a>
   <div class="drawer-panel">
     <div class="drawer-title">الأقسام</div>
@@ -42,11 +42,16 @@
   .tb-logo { width: 30px; height: 30px; object-fit: contain; }
   .tb-brand-text { font-weight: 800; font-size: 17px; letter-spacing: .5px; }
   .tb-tv { color: #2fd67b; }
-  .drawer { display: none; position: fixed; inset: 0; z-index: 80; }
-  .drawer:target { display: block; }
-  .drawer-backdrop { position: absolute; inset: 0; display: block; background: rgba(0, 0, 0, .58); }
-  .drawer-panel { position: absolute; top: 0; right: 0; height: 100%; width: 280px; max-width: 86vw; background: var(--surface); border-inline-start: 1px solid var(--line-strong); padding: 18px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
-  .drawer-panel-sm { width: 240px; }
+  .drawer { position: fixed; inset: 0; z-index: 80; visibility: hidden; pointer-events: none; }
+  .drawer:target { visibility: visible; pointer-events: auto; }
+  .drawer-backdrop { position: absolute; inset: 0; display: block; background: rgba(0, 0, 0, .58); opacity: 0; transition: opacity .22s ease; }
+  .drawer:target .drawer-backdrop { opacity: 1; }
+  .drawer-panel { position: absolute; top: 0; right: 0; height: 100%; width: 232px; max-width: 82vw; background: var(--surface); border-inline-start: 1px solid var(--line-strong); padding: 16px; display: flex; flex-direction: column; gap: 8px; overflow: auto; transform: translateX(105%); transition: transform .24s cubic-bezier(.22,.61,.36,1); will-change: transform; }
+  .drawer:target .drawer-panel { transform: translateX(0); }
+  .drawer-left .drawer-panel { right: auto; left: 0; border-inline-start: 0; border-inline-end: 1px solid var(--line-strong); transform: translateX(-105%); }
+  .drawer-left:target .drawer-panel { transform: translateX(0); }
+  .drawer-panel-sm { width: 216px; }
+  @media (prefers-reduced-motion: reduce) { .drawer-panel, .drawer-backdrop { transition: none; } }
   .drawer-title { font-weight: 800; font-size: 15px; opacity: .8; margin-bottom: 6px; }
   .drawer-link { display: block; padding: 13px 15px; border-radius: 12px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.05); font-weight: 700; font-size: 15px; width: 100%; text-align: start; border: 0; cursor: pointer; font-family: inherit; }
   .drawer-link.drawer-on { background: #2fd67b; color: #04140b; }
@@ -65,7 +70,6 @@
 
 <section class="section <%= adminTheme === 'light' ? 'admin-light' : '' %>">
 
-  <% if (tab) { %>
   <div class="dash-head">
     <div>
       <h2 class="dash-title">لوحة التحكم</h2>
@@ -119,6 +123,7 @@
 
 
 <% if (tab === 'feed' || tab === 'fixtures') { %>
+  <% if (tab) { %>
   <!-- ============================ الإعدادات ============================ -->
   <div class="panel">
     <div class="panel-head">
@@ -332,6 +337,7 @@
     </div>
   </div>
 
+<% } %>
 <% } %>
 <% } %>
 <% if (tab === 'feed') { %>
@@ -588,7 +594,6 @@
   </div>
 
 <% } %>
-  <% } %>
 </section>
 
 <%- include('partials/foot') %>
