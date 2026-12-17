@@ -241,7 +241,7 @@ app.get(
 /* --------------------------------- الأدمن -------------------------------- */
 
 app.get('/admin/login', (req, res) => {
-  if (res.locals.isAdmin) return res.redirect('/admin');
+  if (res.locals.isAdmin) return res.redirect('/admin' + backTab(req));
   res.render('admin-login', { title: 'دخول الأدمن' });
 });
 
@@ -260,7 +260,7 @@ app.post('/admin/login', requireCsrf, (req, res) => {
 
   clearFailures(req);
   req.session.isAdmin = true;
-  res.redirect('/admin');
+  res.redirect('/admin' + backTab(req));
 });
 
 app.post('/admin/logout', requireAdmin, requireCsrf, (req, res) => {
@@ -329,12 +329,21 @@ async function feedStatus() {
   }
 }
 
+// تقسيم اللوحة لأقسام: كل لينك بيحمّل نفس الصفحة بس بقسم مختلف (?tab=).
+const ADMIN_TABS = ['feed', 'fixtures', 'updates', 'status'];
+
+function backTab(req) {
+  const raw = (req.body && req.body.tab) || (req.query && req.query.tab) || '';
+  return ADMIN_TABS.includes(raw) ? `?tab=${raw}` : '';
+}
+
 app.get(
   '/admin',
   requireAdmin,
   wrap(async (req, res) => {
     res.render('admin', {
       title: 'لوحة التحكم',
+      tab: ADMIN_TABS.includes(req.query.tab) ? req.query.tab : 'feed',
       updates: await store.listUpdates(),
       telegramReady: telegram.isConfigured(),
       feed: await feedStatus(),
@@ -356,7 +365,7 @@ app.post(
     } catch (err) {
       console.error('[SPIDER TV] الفحص اليدوي وقع:', err && err.stack ? err.stack : err);
       flash(req, 'error', 'الفحص ماقدرش يكمل. جرّب تاني بعد شوية، وهتلاقي التفاصيل في سجل السيرفر.');
-      return res.redirect('/admin');
+      return res.redirect('/admin' + backTab(req));
     }
 
     if (report.firstRun) {
@@ -373,7 +382,7 @@ app.post(
       flash(req, 'success', 'الفحص خلص ✅ مفيش حاجة جديدة تنشر.');
     }
 
-    res.redirect('/admin');
+    res.redirect('/admin' + backTab(req));
   })
 );
 
@@ -409,31 +418,30 @@ app.post(
     const currentSettings = await settingsLib.getSettings();
     // القوايم بتتغير بس لو الخانة اتبعتت فعلًا — عشان أي حفظ من غيرها مايمسحهاش.
     const has = (field) => Object.prototype.hasOwnProperty.call(req.body, field);
-    const fixturesRules = {
-      ...currentSettings.fixturesRules,
-      ...(has('rulesEgyptClubs') ? { egyptClubs: settingsLib.cleanList(req.body.rulesEgyptClubs) } : {}),
-      ...(has('rulesBigClubs') ? { bigClubs: settingsLib.cleanList(req.body.rulesBigClubs) } : {}),
-      ...(has('rulesBigCompetitions')
-        ? { bigCompetitions: settingsLib.cleanList(req.body.rulesBigCompetitions) }
-        : {}),
-      ...(has('rulesSalahTeams') ? { salahTeams: settingsLib.cleanList(req.body.rulesSalahTeams) } : {}),
-    };
+    // صناديق الاختيار: المتعلم بيتبعت، والمش متعلم مابيتبعتش خالص.
+    // الحقل المخفي fixturesGroups بيقولنا إن الفورم اتقدم أصلًا، عشان نقدر نفرّغ المجموعة.
+    const groupsSubmitted = has('fixturesGroups');
+    const groupList = (field, fallback) =>
+      groupsSubmitted ? settingsLib.cleanList(req.body[field]) : fallback;
+    const fixturesLeagues = groupList('fixturesLeagues', currentSettings.fixturesLeagues);
+    const fixturesCups = groupList('fixturesCups', currentSettings.fixturesCups);
+    const fixturesClubs = groupList('fixturesClubs', currentSettings.fixturesClubs);
 
     if (m3uUrl && !isHttpUrl(m3uUrl)) {
       flash(req, 'error', 'رابط m3u لازم يبدأ بـ http:// أو https://');
-      return res.redirect('/admin');
+      return res.redirect('/admin' + backTab(req));
     }
     if (!settingsLib.INTERVAL_CHOICES.includes(intervalMinutes)) {
       flash(req, 'error', 'اختار مدة الفحص من القايمة (5 / 10 / 15 / 20 / 25 / 30 دقيقة).');
-      return res.redirect('/admin');
+      return res.redirect('/admin' + backTab(req));
     }
     if (!settingsLib.POSTS_CHOICES.includes(postsPerRun)) {
       flash(req, 'error', 'اختار عدد البوستات من القايمة.');
-      return res.redirect('/admin');
+      return res.redirect('/admin' + backTab(req));
     }
     if (telegramChannel && !/^(@[A-Za-z][A-Za-z0-9_]{3,}|-?\d{6,})$/.test(telegramChannel)) {
       flash(req, 'error', 'اسم القناة مش سليم. اكتب @اسم_القناة أو رقم الآي دي بتاعها.');
-      return res.redirect('/admin');
+      return res.redirect('/admin' + backTab(req));
     }
 
     // بنختبر الرابط قبل ما نحفظه، عشان ما نحفظش رابط مش شغال.
@@ -442,12 +450,12 @@ app.post(
       const parsed = xtream.parseM3uSource(m3uUrl);
       if (!parsed.ok) {
         flash(req, 'error', parsed.error);
-        return res.redirect('/admin');
+        return res.redirect('/admin' + backTab(req));
       }
       const test = await xtream.testConnection(parsed.source, 6000);
       if (!test.ok) {
         flash(req, 'error', `الرابط مش راضي يشتغل: ${test.error}. اتأكد إنه مفتوح على جهازك الأول، وبعدين جرّب تاني.`);
-        return res.redirect('/admin');
+        return res.redirect('/admin' + backTab(req));
       }
       note = `والرابط شغال ✅${test.status ? ` (${test.status})` : ''}`;
     } else {
@@ -464,7 +472,9 @@ app.post(
       fixturesPostTime,
       fixturesLeadMinutes,
       fixturesExcludedCompetitions,
-      fixturesRules,
+      fixturesLeagues,
+      fixturesCups,
+      fixturesClubs,
     });
     const channelNote = `القناة: ${settingsLib.resolveChannel({ telegramChannel })}`;
     const cardNote = cardEnabled ? 'وكارت الإعلان شغال.' : 'وكارت الإعلان مقفول — البوستات هتنزل بالبوستر الأصلي.';
@@ -476,7 +486,7 @@ app.post(
       'success',
       `تم الحفظ ✅ الفحص كل ${intervalMinutes} دقيقة، و${postsPerRun} بوست في المرة. ${channelNote}. ${cardNote} ${fixturesNote} ${note}`
     );
-    res.redirect('/admin');
+    res.redirect('/admin' + backTab(req));
   })
 );
 
@@ -491,7 +501,7 @@ app.post(
     } catch (err) {
       console.error('[SPIDER TV] كارت المباريات اليدوي وقع:', err && err.stack ? err.stack : err);
       flash(req, 'error', 'كارت المباريات ماقدرش يكمل. التفاصيل في سجل السيرفر.');
-      return res.redirect('/admin');
+      return res.redirect('/admin' + backTab(req));
     }
 
     if (result.posted) {
@@ -507,7 +517,7 @@ app.post(
     } else {
       flash(req, 'warning', 'مفيش حاجة اتبعتت.');
     }
-    res.redirect('/admin');
+    res.redirect('/admin' + backTab(req));
   })
 );
 
@@ -526,7 +536,7 @@ app.post(
         ? 'الفحص وقف ⏸ مفيش أي بوست هينزل لحد ما تدوس «رجّع الفحص».'
         : 'الفحص رجع شغال ▶️ هيفحص في ميعاده.'
     );
-    res.redirect('/admin');
+    res.redirect('/admin' + backTab(req));
   })
 );
 
@@ -540,7 +550,7 @@ app.post(
 
     if (!title || !body) {
       flash(req, 'error', 'لازم تكتب عنوان ونص التحديث.');
-      return res.redirect('/admin');
+      return res.redirect('/admin' + backTab(req));
     }
 
     const update = await store.createUpdate({ title, body });
@@ -557,7 +567,7 @@ app.post(
       );
     }
 
-    res.redirect('/admin');
+    res.redirect('/admin' + backTab(req));
   })
 );
 
@@ -569,7 +579,7 @@ app.post(
     const deleted = await store.deleteUpdate(req.params.id);
     if (deleted) flash(req, 'success', 'تم مسح التحديث من الموقع.');
     else flash(req, 'error', 'التحديث مش موجود.');
-    res.redirect('/admin');
+    res.redirect('/admin' + backTab(req));
   })
 );
 
