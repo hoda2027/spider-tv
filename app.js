@@ -18,7 +18,7 @@ const feed = require('./lib/feed');
 const settingsLib = require('./lib/settings');
 const fixturesRun = require('./lib/fixtures-run');
 const xtream = require('./lib/xtream');
-const { verifyPassword, safeEqual } = require('./lib/auth');
+const { hashPassword, verifyPassword, safeEqual } = require('./lib/auth');
 const telegram = require('./lib/telegram');
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
@@ -245,23 +245,42 @@ app.get('/admin/login', (req, res) => {
   res.render('admin-login', { title: 'دخول الأدمن' });
 });
 
-app.post('/admin/login', requireCsrf, (req, res) => {
-  if (isLocked(req)) {
-    flash(req, 'error', 'محاولات دخول كتير. استنى ربع ساعة وحاول تاني.');
-    return res.redirect('/admin/login');
-  }
+app.post(
+  '/admin/login',
+  requireCsrf,
+  wrap(async (req, res) => {
+    if (isLocked(req)) {
+      flash(req, 'error', 'محاولات دخول كتير. استنى ربع ساعة وحاول تاني.');
+      return res.redirect('/admin/login');
+    }
 
-  const password = String(req.body.password || '');
-  if (!safeEqual(password, ADMIN_PASSWORD)) {
-    noteFailure(req);
-    flash(req, 'error', 'الباسورد غلط.');
-    return res.redirect('/admin/login');
-  }
+    const password = String(req.body.password || '');
+    if (!(await passwordMatches(password))) {
+      noteFailure(req);
+      flash(req, 'error', 'الباسورد غلط.');
+      return res.redirect('/admin/login');
+    }
 
-  clearFailures(req);
-  req.session.isAdmin = true;
-  res.redirect('/admin' + backTab(req));
-});
+    clearFailures(req);
+    req.session.isAdmin = true;
+    res.redirect('/admin' + backTab(req));
+  })
+);
+
+/**
+ * الباسورد الصح: اللي اتغيّر من اللوحة لو موجود (متشفّر)، وإلا متغير البيئة.
+ * المتغير بيفضل موجود كبداية بس، عشان لو الباسورد اتنسي يقدر يرجّع من Railway.
+ */
+async function passwordMatches(password) {
+  let stored = '';
+  try {
+    stored = String((await settingsLib.getSettings()).adminPasswordHash || '');
+  } catch (err) {
+    stored = '';
+  }
+  if (stored) return verifyPassword(password, stored);
+  return safeEqual(password, ADMIN_PASSWORD);
+}
 
 app.post('/admin/logout', requireAdmin, requireCsrf, (req, res) => {
   delete req.session.isAdmin;
@@ -330,7 +349,15 @@ async function feedStatus() {
 }
 
 // تقسيم اللوحة لأقسام: كل لينك بيحمّل نفس الصفحة بس بقسم مختلف (?tab=).
-const ADMIN_TABS = ['feed', 'fixtures', 'updates', 'status'];
+// أقسام اللوحة: إضافة قسم أو دمج اتنين = تعديل السطر ده بس.
+const ADMIN_SECTIONS = [
+  { id: 'feed', label: 'الفحص' },
+  { id: 'fixtures', label: 'كروت المباريات' },
+  { id: 'updates', label: 'التحديثات' },
+  { id: 'status', label: 'الحالة' },
+  { id: 'settings', label: 'ضبط' },
+];
+const ADMIN_TABS = ADMIN_SECTIONS.map((section) => section.id);
 
 function backTab(req) {
   const raw = (req.body && req.body.tab) || (req.query && req.query.tab) || '';
@@ -343,7 +370,9 @@ app.get(
   wrap(async (req, res) => {
     res.render('admin', {
       title: 'لوحة التحكم',
-      tab: ADMIN_TABS.includes(req.query.tab) ? req.query.tab : 'feed',
+      tab: ADMIN_TABS.includes(req.query.tab) ? req.query.tab : ADMIN_SECTIONS[0].id,
+      sections: ADMIN_SECTIONS,
+      adminTheme: (await settingsLib.getSettings()).adminTheme === 'light' ? 'light' : 'dark',
       updates: await store.listUpdates(),
       telegramReady: telegram.isConfigured(),
       feed: await feedStatus(),
@@ -517,6 +546,45 @@ app.post(
     } else {
       flash(req, 'warning', 'مفيش حاجة اتبعتت.');
     }
+    res.redirect('/admin' + backTab(req));
+  })
+);
+
+app.post(
+  '/admin/password',
+  requireAdmin,
+  requireCsrf,
+  wrap(async (req, res) => {
+    const current = String(req.body.currentPassword || '');
+    const next = String(req.body.newPassword || '');
+    const confirm = String(req.body.confirmPassword || '');
+
+    if (!(await passwordMatches(current))) {
+      flash(req, 'error', 'الباسورد الحالي غلط.');
+      return res.redirect('/admin' + backTab(req));
+    }
+    if (next.length < 8) {
+      flash(req, 'error', 'الباسورد الجديد لازم ٨ حروف على الأقل.');
+      return res.redirect('/admin' + backTab(req));
+    }
+    if (next !== confirm) {
+      flash(req, 'error', 'الباسورد الجديد وتأكيده مش زي بعض.');
+      return res.redirect('/admin' + backTab(req));
+    }
+
+    await settingsLib.saveSettings({ adminPasswordHash: hashPassword(next) });
+    flash(req, 'success', 'الباسورد اتغيّر ✅ استخدم الباسورد الجديد من المرة الجاية.');
+    res.redirect('/admin' + backTab(req));
+  })
+);
+
+app.post(
+  '/admin/theme',
+  requireAdmin,
+  requireCsrf,
+  wrap(async (req, res) => {
+    const current = (await settingsLib.getSettings()).adminTheme === 'light' ? 'light' : 'dark';
+    await settingsLib.saveSettings({ adminTheme: current === 'light' ? 'dark' : 'light' });
     res.redirect('/admin' + backTab(req));
   })
 );

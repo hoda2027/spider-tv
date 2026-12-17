@@ -1,6 +1,6 @@
 <%- include('partials/head') %>
 
-<section class="section">
+<section class="section <%= adminTheme === 'light' ? 'admin-light' : '' %>">
 
   <div class="dash-head">
     <div>
@@ -57,23 +57,86 @@
     </div>
   <% } %>
 
-  <!-- ============================ أقسام اللوحة ============================ -->
-  <nav class="admin-nav">
-    <a class="nav-btn <%= tab === 'feed' ? 'nav-on' : '' %>" href="/admin?tab=feed">الفحص</a>
-    <a class="nav-btn <%= tab === 'fixtures' ? 'nav-on' : '' %>" href="/admin?tab=fixtures">كروت المباريات</a>
-    <a class="nav-btn <%= tab === 'updates' ? 'nav-on' : '' %>" href="/admin?tab=updates">التحديثات</a>
-    <a class="nav-btn <%= tab === 'status' ? 'nav-on' : '' %>" href="/admin?tab=status">الحالة</a>
-  </nav>
+  <!-- ============================ شريط اللوحة ============================ -->
+  <div class="admin-topbar">
+    <a class="tb-menu" href="#nav-drawer" aria-label="الأقسام">☰</a>
+    <a class="tb-brand" href="/admin">
+      <img src="/static/logo-mark.png" alt="" class="tb-logo">
+      <span class="tb-brand-text">SPIDER<span class="tb-tv">TV</span></span>
+    </a>
+    <span class="tb-stat">
+      <span class="tb-stat-key">في الطابور</span>
+      <strong><%= feed.pending %></strong>
+      <span class="tb-sep">•</span>
+      <span class="tb-stat-key">آخر فحص</span>
+      <strong><%= feed.lastCheckAt ? formatDate(feed.lastCheckAt) : 'لسه' %></strong>
+    </span>
+    <a class="tb-account" href="#account-menu" aria-label="الحساب">
+      <span class="tb-avatar">👤</span>
+    </a>
+  </div>
+
+  <div id="account-menu" class="drawer drawer-end">
+    <a class="drawer-backdrop" href="#"></a>
+    <div class="drawer-panel drawer-panel-sm">
+      <div class="drawer-title">الحساب</div>
+      <a class="drawer-link" href="/admin?tab=settings">⚙️ ضبط اللوحة</a>
+      <form method="post" action="/admin/theme">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="tab" value="<%= tab %>">
+        <button class="drawer-link drawer-btn" type="submit"><%= adminTheme === 'light' ? '🌙 حوّل للأسود' : '☀️ حوّل للأبيض' %></button>
+      </form>
+      <form method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="drawer-link drawer-btn drawer-danger" type="submit">🚪 خروج</button>
+      </form>
+      <a class="drawer-close" href="#">إغلاق ✕</a>
+    </div>
+  </div>
+
+  <div id="nav-drawer" class="drawer">
+    <a class="drawer-backdrop" href="#"></a>
+    <div class="drawer-panel">
+      <div class="drawer-title">الأقسام</div>
+      <% sections.forEach(function (section) { %>
+        <a class="drawer-link <%= tab === section.id ? 'drawer-on' : '' %>" href="/admin?tab=<%= section.id %>"><%= section.label %></a>
+      <% }); %>
+      <a class="drawer-close" href="#">إغلاق ✕</a>
+    </div>
+  </div>
 
   <style>
-    .admin-nav { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 12px; float: right; width: 190px; margin: 0 0 16px 16px; }
-    .nav-btn { display: block; padding: 12px 14px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 14px; color: #e8f5ee; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.10); text-align: right; }
-    .nav-btn:hover { background: rgba(255,255,255,.10); }
-    .nav-btn.nav-on { background: #2fd67b; color: #04140b; border-color: #2fd67b; }
-    @media (max-width: 820px) {
-      .admin-nav { position: static; float: none; width: auto; flex-direction: row; overflow-x: auto; margin: 0 0 14px; }
-      .nav-btn { white-space: nowrap; flex: 0 0 auto; }
-    }
+    .admin-topbar { display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin: 0 0 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow); }
+    .tb-menu, .tb-account { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,.06); color: var(--text); text-decoration: none; font-size: 20px; line-height: 1; }
+    .tb-menu:hover, .tb-account:hover { background: rgba(255,255,255,.12); }
+    .tb-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); }
+    .tb-logo { width: 30px; height: 30px; object-fit: contain; }
+    .tb-brand-text { font-weight: 800; font-size: 17px; letter-spacing: .5px; }
+    .tb-tv { color: #2fd67b; }
+    .tb-stat { margin-inline-start: auto; font-size: 13px; opacity: .8; display: inline-flex; align-items: center; gap: 6px; }
+    .tb-stat strong { font-weight: 800; opacity: 1; }
+    .tb-stat-key { opacity: .65; }
+    .tb-sep { opacity: .4; }
+    .tb-avatar { font-size: 19px; }
+    .drawer { display: none; position: fixed; inset: 0; z-index: 80; }
+    .drawer:target { display: block; }
+    .drawer-backdrop { position: absolute; inset: 0; display: block; background: rgba(0, 0, 0, .58); }
+    .drawer-panel { position: absolute; top: 0; right: 0; height: 100%; width: 280px; max-width: 86vw; background: var(--surface); border-inline-start: 1px solid var(--line-strong); padding: 18px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+    .drawer-panel-sm { width: 240px; }
+    .drawer-title { font-weight: 800; font-size: 15px; opacity: .8; margin-bottom: 6px; }
+    .drawer-link { display: block; padding: 13px 15px; border-radius: 12px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.05); font-weight: 700; font-size: 15px; width: 100%; text-align: start; border: 0; cursor: pointer; font-family: inherit; }
+    .drawer-link.drawer-on { background: #2fd67b; color: #04140b; }
+    .drawer-danger { color: #ff8a95; }
+    .drawer-close { margin-top: auto; text-align: center; padding: 11px; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--text); text-decoration: none; font-weight: 700; }
+    .admin-light { --surface: #ffffff; --surface-2: #eef1f6; --line: rgba(0,0,0,.10); --line-strong: rgba(0,0,0,.18); --text: #14181f; --muted: #5b6472; --dim: #8b93a1; color: var(--text); }
+    .admin-light::before { content: ''; position: fixed; inset: 0; background: #f4f6f9; z-index: -1; }
+    .admin-light .panel, .admin-light .kpi, .admin-light .drawer-panel, .admin-light .admin-topbar { background: #ffffff; }
+    .admin-light .drawer-link, .admin-light .drawer-close, .admin-light .tb-menu, .admin-light .tb-account { background: rgba(0,0,0,.06); }
+    .admin-light .drawer-link.drawer-on { background: #2fd67b; color: #04140b; }
+    .admin-light .tick { background: rgba(0,0,0,.05); }
+    .admin-light .input, .admin-light .select, .admin-light .textarea { background: #ffffff; color: #14181f; border-color: rgba(0,0,0,.18); }
+    .admin-light .status-row { border-color: rgba(0,0,0,.10); }
+    .admin-light .btn-ghost { background: rgba(0,0,0,.06); color: #14181f; }
   </style>
 
   <div class="admin-body">
@@ -441,6 +504,61 @@
   </div>
 
 <% } %>
+<% if (tab === 'settings') { %>
+  <!-- ============================== ضبط ============================== -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">تغيير باسورد اللوحة</h3>
+        <p class="panel-sub">بيتحفظ مشفّر في التخزين، وبيشتغل على طول من غير Deploy. متغير Railway بيفضل كبداية لو الباسورد اتنسي.</p>
+      </div>
+    </div>
+    <form method="post" action="/admin/password" class="panel-body">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="tab" value="<%= tab %>">
+      <label class="field">
+        <span class="label">الباسورد الحالي</span>
+        <input class="input" type="password" name="currentPassword" autocomplete="current-password" required>
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span class="label">الباسورد الجديد</span>
+          <input class="input" type="password" name="newPassword" minlength="8" autocomplete="new-password" required>
+          <span class="help">٨ حروف على الأقل.</span>
+        </label>
+        <label class="field">
+          <span class="label">تأكيد الباسورد الجديد</span>
+          <input class="input" type="password" name="confirmPassword" minlength="8" autocomplete="new-password" required>
+        </label>
+      </div>
+      <button class="btn btn-primary" type="submit">غيّر الباسورد</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3 class="panel-title">شكل اللوحة</h3>
+        <p class="panel-sub">التبديل بين الأسود والأبيض — بيخص اللوحة بس، الموقع والقناة مالهمش علاقة.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="actions-row">
+        <form method="post" action="/admin/theme">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="tab" value="<%= tab %>">
+          <button class="btn btn-ghost" type="submit"><%= adminTheme === 'light' ? '🌙 حوّل للأسود' : '☀️ حوّل للأبيض' %></button>
+        </form>
+        <form method="post" action="/admin/logout">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-danger" type="submit">خروج من اللوحة</button>
+        </form>
+      </div>
+      <p class="help">الشكل الحالي: <strong><%= adminTheme === 'light' ? 'أبيض' : 'أسود' %></strong> — محفوظ، وبيرجع زي ما هو بعد أي فتح.</p>
+    </div>
+  </div>
+<% } %>
+
 <% if (tab === 'updates') { %>
   <!-- ============================ نشر تحديث جديد ============================ -->
   <div class="panel">
