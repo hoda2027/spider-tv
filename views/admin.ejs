@@ -46,16 +46,16 @@
   .drawer:target { visibility: visible; pointer-events: auto; }
   .drawer-backdrop { position: absolute; inset: 0; display: block; background: rgba(0, 0, 0, .58); opacity: 0; transition: opacity .22s ease; }
   .drawer:target .drawer-backdrop { opacity: 1; }
-  .drawer-panel { position: absolute; top: 0; right: 0; height: 100%; width: 232px; max-width: 82vw; background: var(--surface); border-inline-start: 1px solid var(--line-strong); padding: 16px; display: flex; flex-direction: column; gap: 8px; overflow: auto; transform: translateX(105%); transition: transform .24s cubic-bezier(.22,.61,.36,1); will-change: transform; }
+  .drawer-panel { position: absolute; top: 10px; right: 10px; height: auto; max-height: calc(100% - 20px); width: 160px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: auto; box-shadow: 0 16px 36px rgba(0,0,0,.45); transform: translateX(calc(100% + 20px)); transition: transform .24s cubic-bezier(.22,.61,.36,1); will-change: transform; }
   .drawer:target .drawer-panel { transform: translateX(0); }
-  .drawer-left .drawer-panel { right: auto; left: 0; border-inline-start: 0; border-inline-end: 1px solid var(--line-strong); transform: translateX(-105%); }
+  .drawer-left .drawer-panel { right: auto; left: 10px; transform: translateX(calc(-100% - 20px)); }
   .drawer-left:target .drawer-panel { transform: translateX(0); }
-  .drawer-panel-sm { width: 216px; }
+  .drawer-panel-sm { width: 146px; }
   @media (prefers-reduced-motion: reduce) { .drawer-panel, .drawer-backdrop { transition: none; } }
-  .drawer-title { font-weight: 800; font-size: 15px; opacity: .8; margin-bottom: 6px; }
-  .drawer-link { display: block; padding: 13px 15px; border-radius: 12px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.05); font-weight: 700; font-size: 15px; width: 100%; text-align: start; border: 0; cursor: pointer; font-family: inherit; }
+  .drawer-title { font-weight: 800; font-size: 12px; opacity: .7; margin: 0 2px 4px; }
+  .drawer-link { display: block; padding: 8px 11px; border-radius: 10px; text-decoration: none; color: var(--text); background: rgba(255,255,255,.05); font-weight: 700; font-size: 13px; width: 100%; text-align: start; border: 0; cursor: pointer; font-family: inherit; }
   .drawer-link.drawer-on { background: #2fd67b; color: #04140b; }
-  .drawer-close { margin-top: auto; text-align: center; padding: 11px; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--text); text-decoration: none; font-weight: 700; }
+  .drawer-close { text-align: center; padding: 7px; border-radius: 9px; background: rgba(255,255,255,.08); color: var(--text); text-decoration: none; font-weight: 700; font-size: 12px; }
   .admin-light { --surface: #ffffff; --surface-2: #eef1f6; --line: rgba(0,0,0,.10); --line-strong: rgba(0,0,0,.18); --text: #14181f; --muted: #5b6472; --dim: #8b93a1; color: var(--text); }
   .admin-light::before { content: ''; position: fixed; inset: 0; background: #f4f6f9; z-index: -1; }
   .admin-light .panel, .admin-light .kpi, .admin-light .drawer-panel, .admin-light .admin-topbar { background: #ffffff; }
@@ -234,6 +234,14 @@
         .tick { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.04); cursor: pointer; font-size: 13px; }
         .tick input { accent-color: #2fd67b; width: 16px; height: 16px; }
         .picker .help { margin: 0 14px 8px; }
+        .picker-search { position: relative; margin: 0 14px 10px; }
+        .picker-search-icon { position: absolute; inset-inline-start: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; opacity: .55; pointer-events: none; }
+        .picker-search-input { width: 100%; box-sizing: border-box; padding-block: 9px; padding-inline-start: 36px; padding-inline-end: 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; background: rgba(255,255,255,.05); color: inherit; font: inherit; font-size: 13px; }
+        .picker-search-input::placeholder { color: rgba(255,255,255,.45); }
+        .picker-search-input:focus { outline: none; border-color: #2fd67b; background: rgba(255,255,255,.08); }
+        .picker-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+        .tick.tick-off { display: none; }
+        .picker-empty { margin: 0 14px 10px; font-size: 12px; opacity: .6; }
       </style>
 
       <input type="hidden" name="fixturesGroups" value="1">
@@ -260,6 +268,11 @@
           <span class="picker-count"><%= fixtures.tickedCups.length %> من <%= fixtures.cups.length %> متعلم</span>
         </summary>
         <p class="help">نفس القاعدة: البطولة المتعلمة بس هي اللي بتظهر على الكارت. الكؤوس زي كأس كاراباو وكأس إيطاليا مكانها هنا.</p>
+        <div class="picker-search">
+          <svg class="picker-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" class="picker-search-input" data-picker-filter placeholder="دوّر على اسم البطولة" autocomplete="off" aria-label="بحث في البطولات">
+        </div>
+        <p class="picker-empty" hidden>مفيش نتائج</p>
         <div class="picker-body">
           <% fixtures.cups.forEach(function (name) { %>
             <label class="tick">
@@ -276,6 +289,11 @@
           <span class="picker-count"><%= fixtures.tickedClubs.length %> من <%= fixtures.clubs.length %> متعلم</span>
         </summary>
         <p class="help">كارت «تشاهدون بعد قليل» بينزل بس لماتش فيه نادي متعلم هنا. علّم أنديتك المهمة.</p>
+        <div class="picker-search">
+          <svg class="picker-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" class="picker-search-input" data-picker-filter placeholder="دوّر على اسم النادي" autocomplete="off" aria-label="بحث في الأندية">
+        </div>
+        <p class="picker-empty" hidden>مفيش نتائج</p>
         <div class="picker-body">
           <% fixtures.clubs.forEach(function (name) { %>
             <label class="tick">
@@ -595,5 +613,48 @@
 
 <% } %>
 </section>
+
+<script>
+(function () {
+  function norm(value) {
+    return String(value == null ? '' : value)
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/[\u0624\u0626]/g, '\u0621')
+      .toLowerCase()
+      .replace(/(^|\s)\u0627\u0644/g, '$1')
+      .replace(/[\u200E\u200F\u061C]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  var inputs = document.querySelectorAll('[data-picker-filter]');
+  Array.prototype.forEach.call(inputs, function (input) {
+    var picker = input.closest ? input.closest('.picker') : null;
+    if (!picker) return;
+    var rows = Array.prototype.slice.call(picker.querySelectorAll('.picker-body .tick'));
+    var empty = picker.querySelector('.picker-empty');
+    rows.forEach(function (row) { row.setAttribute('data-norm', norm(row.textContent)); });
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.keyCode === 13) event.preventDefault();
+    });
+    input.addEventListener('input', function () {
+      var words = norm(input.value).split(' ').filter(Boolean);
+      var shown = 0;
+      rows.forEach(function (row) {
+        var hay = row.getAttribute('data-norm') || '';
+        var hit = true;
+        for (var i = 0; i < words.length; i++) {
+          if (hay.indexOf(words[i]) < 0) { hit = false; break; }
+        }
+        if (hit) { row.classList.remove('tick-off'); shown++; }
+        else { row.classList.add('tick-off'); }
+      });
+      if (empty) empty.hidden = !(words.length && shown === 0);
+    });
+  });
+})();
+</script>
 
 <%- include('partials/foot') %>
