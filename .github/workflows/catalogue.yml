@@ -1,0 +1,30 @@
+# SPIDER TV — بناء أقسام القائمة
+# بيشتغل كل 6 ساعات، وفيه زرار تشغيل يدوي.
+# محتاج ٣ أسرار بس: XTREAM_USER و XTREAM_PASS و BUILD_KEY
+name: catalogue
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Build catalogue into KV
+        env:
+          XTREAM_USER: ${{ secrets.XTREAM_USER }}
+          XTREAM_PASS: ${{ secrets.XTREAM_PASS }}
+          BUILD_KEY: ${{ secrets.BUILD_KEY }}
+        run: |
+          curl -fsSL https://spider-categories.spider-tv-categories.workers.dev/build-catalogue.mjs -o /tmp/build.mjs
+          node /tmp/build.mjs
